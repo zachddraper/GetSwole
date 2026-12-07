@@ -45,8 +45,22 @@
     <div id="root"></div>
     <script>
       if ('serviceWorker' in navigator && location.hostname !== 'localhost') {
+        // When a new version is installed, reload once so the update shows up right away.
+        var hadController = !!navigator.serviceWorker.controller;
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+          if (hadController && !window.__reloading) {
+            window.__reloading = true;
+            location.reload();
+          }
+          hadController = true;
+        });
         window.addEventListener('load', function () {
-          navigator.serviceWorker.register('/sw.js');
+          navigator.serviceWorker.register('/sw.js').then(function (reg) {
+            // Home-screen apps are often resumed, not relaunched: check for updates when brought back.
+            document.addEventListener('visibilitychange', function () {
+              if (document.visibilityState === 'visible') reg.update();
+            });
+          });
         });
       }
     </script>

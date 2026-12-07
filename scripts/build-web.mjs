@@ -15,16 +15,26 @@ const dist = join(root, 'dist');
 const base = (process.env.GETSWOLE_BASE_URL ?? '/GetSwole').replace(/\/$/, '');
 
 execSync('node scripts/copy-sqljs.mjs', { cwd: root, stdio: 'inherit' });
+let buildId = new Date().toISOString().slice(0, 16).replace('T', ' ');
+try {
+  buildId = `${execSync('git rev-parse --short HEAD', { cwd: root }).toString().trim()} · ${buildId}`;
+} catch {}
 execSync(`npx expo export --platform web --output-dir dist --clear`, {
   cwd: root,
   stdio: 'inherit',
-  env: { ...process.env, GETSWOLE_BASE_URL: base },
+  env: { ...process.env, GETSWOLE_BASE_URL: base, EXPO_PUBLIC_BUILD_ID: buildId },
 });
 
 // Prefix absolute PWA paths in index.html and the manifest with the base URL.
 const fix = (s) => s.replace(/(href|src|register\()\s*=?\s*(["'])\/(manifest\.webmanifest|icons\/|sw\.js)/g, (_m, attr, q, rest) => `${attr}${attr.endsWith('(') ? '' : '='}${q}${base}/${rest}`);
 const indexPath = join(dist, 'index.html');
-writeFileSync(indexPath, fix(readFileSync(indexPath, 'utf8')).replace("navigator.serviceWorker.register('" + base + "/sw.js')", `navigator.serviceWorker.register('${base}/sw.js', { scope: '${base}/' })`));
+writeFileSync(
+  indexPath,
+  fix(readFileSync(indexPath, 'utf8')).replace(
+    "navigator.serviceWorker.register('" + base + "/sw.js')",
+    `navigator.serviceWorker.register('${base}/sw.js', { scope: '${base}/', updateViaCache: 'none' })`,
+  ),
+);
 const manifestPath = join(dist, 'manifest.webmanifest');
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
 manifest.start_url = `${base}/`;
@@ -76,9 +86,10 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   if (req.mode === 'navigate') {
-    // Single-page app: every route is index.html. Try the network first so updates arrive, fall back offline.
+    // Single-page app: every route is index.html. Try the network first (skipping the HTTP cache, which GitHub
+    // Pages sets to 10 minutes) so updates arrive, and fall back to the cached copy offline.
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((res) => (res.ok ? res : caches.match(BASE + '/index.html')))
         .catch(() => caches.match(BASE + '/index.html')),
     );

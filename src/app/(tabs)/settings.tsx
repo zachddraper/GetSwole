@@ -163,6 +163,7 @@ export default function SettingsScreen() {
       <Card>
         <Text style={{ fontWeight: '700', fontSize: 16 }}>GetSwole</Text>
         <Text style={{ color: colors.muted, marginVertical: space.sm }}>Open source, offline, no account. Made for friends.</Text>
+        {!!process.env.EXPO_PUBLIC_BUILD_ID && <Text style={{ color: colors.muted, fontSize: 12 }}>Version {process.env.EXPO_PUBLIC_BUILD_ID}</Text>}
         <Button title="Source code" kind="ghost" icon="logo-github" onPress={() => Linking.openURL(REPO_URL)} />
       </Card>
     </ScrollView>

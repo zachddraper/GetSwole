@@ -3,14 +3,14 @@ import { Tabs } from 'expo-router/tabs';
 import { Platform, type ViewStyle } from 'react-native';
 import { colors } from '../../components/theme';
 
-// Taller bar with icons lifted off the bottom. On the web (home-screen app on iPhone) add the home-indicator inset
-// via CSS, since the browser reports it through env() rather than to the native safe-area API.
+// Taller bar with the icons lifted off the bottom edge. On the web (home-screen app on iPhone) the home-indicator
+// inset comes from CSS env(); max() keeps a minimum gap even if the browser reports 0.
 const tabBarStyle: ViewStyle | undefined =
   Platform.OS === 'web'
     ? ({
-        height: 'calc(74px + env(safe-area-inset-bottom))',
+        height: 'calc(72px + max(env(safe-area-inset-bottom), 20px))',
         paddingTop: 8,
-        paddingBottom: 'calc(12px + env(safe-area-inset-bottom))',
+        paddingBottom: 'calc(10px + max(env(safe-area-inset-bottom), 20px))',
       } as unknown as ViewStyle)
     : { paddingTop: 6 };
 
