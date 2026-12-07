@@ -179,20 +179,73 @@ export async function deleteExercise(db: Db, id: string): Promise<void> {
 
 // ---------------------------------------------------------------- workouts
 
-export async function listWorkouts(db: Db): Promise<(Workout & { item_count: number })[]> {
-  return db.getAllAsync(
+type WorkoutRow = Omit<Workout, 'tags'> & { tags: string };
+const rowToWorkout = <T extends WorkoutRow>(r: T): Omit<T, 'tags'> & { tags: string[] } => ({ ...r, tags: parseJsonArray(r.tags) });
+
+export interface WorkoutListItem extends Workout {
+  item_count: number;
+  /** Saved routines that schedule this workout on at least one day. */
+  routines: { id: string; name: string }[];
+}
+
+export async function listWorkouts(db: Db): Promise<WorkoutListItem[]> {
+  const rows = await db.getAllAsync<WorkoutRow & { item_count: number }>(
     `SELECT w.*, (SELECT COUNT(*) FROM workout_items i WHERE i.workout_id = w.id) AS item_count
      FROM workouts w WHERE w.draft = 0 ORDER BY w.name COLLATE NOCASE`,
   );
+  const links = await db.getAllAsync<{ workout_id: string; id: string; name: string }>(
+    `SELECT DISTINCT d.workout_id, r.id, r.name FROM routine_days d JOIN routines r ON r.id = d.routine_id
+     WHERE d.workout_id IS NOT NULL AND r.draft = 0 ORDER BY r.name COLLATE NOCASE`,
+  );
+  const byWorkout = new Map<string, { id: string; name: string }[]>();
+  for (const l of links) byWorkout.set(l.workout_id, [...(byWorkout.get(l.workout_id) ?? []), { id: l.id, name: l.name }]);
+  return rows.map((r) => ({ ...rowToWorkout(r), routines: byWorkout.get(r.id) ?? [] }));
+}
+
+/** Every tag used on a saved workout, sorted. */
+export function allWorkoutTags(workouts: Pick<Workout, 'tags'>[]): string[] {
+  const set = new Map<string, string>();
+  for (const w of workouts) for (const t of w.tags) if (!set.has(t.toLowerCase())) set.set(t.toLowerCase(), t);
+  return [...set.values()].sort((a, b) => a.localeCompare(b));
+}
+
+const UNASSIGNED = '__unassigned__';
+
+export interface WorkoutSection {
+  key: string;
+  title: string;
+  count: number;
+  data: WorkoutListItem[];
+}
+
+/** Group workouts by the routine(s) they're scheduled in (active routine first), then "Unassigned". */
+export function groupWorkouts(workouts: WorkoutListItem[], activeRoutineId: string | null): WorkoutSection[] {
+  const byRoutine = new Map<string, WorkoutSection>();
+  const unassigned: WorkoutListItem[] = [];
+  for (const w of workouts) {
+    if (w.routines.length === 0) unassigned.push(w);
+    for (const r of w.routines) {
+      let s = byRoutine.get(r.id);
+      if (!s) byRoutine.set(r.id, (s = { key: r.id, title: r.name, count: 0, data: [] }));
+      s.data.push(w);
+    }
+  }
+  const sections = [...byRoutine.values()].sort((a, b) =>
+    a.key === activeRoutineId ? -1 : b.key === activeRoutineId ? 1 : a.title.localeCompare(b.title),
+  );
+  if (unassigned.length) sections.push({ key: UNASSIGNED, title: 'Unassigned', count: 0, data: unassigned });
+  for (const s of sections) s.count = s.data.length;
+  return sections;
 }
 
 export async function getWorkout(db: Db, id: string): Promise<Workout | null> {
-  return db.getFirstAsync<Workout>('SELECT * FROM workouts WHERE id = ?', id);
+  const r = await db.getFirstAsync<WorkoutRow>('SELECT * FROM workouts WHERE id = ?', id);
+  return r ? rowToWorkout(r) : null;
 }
 
 export async function createWorkout(db: Db, name = 'New workout', opts: { id?: string; draft?: boolean } = {}): Promise<Workout> {
   const t = now();
-  const w: Workout = { id: opts.id ?? newId(), name, notes: '', created_at: t, updated_at: t, draft: opts.draft ? 1 : 0 };
+  const w: Workout = { id: opts.id ?? newId(), name, notes: '', tags: [], created_at: t, updated_at: t, draft: opts.draft ? 1 : 0 };
   await db.runAsync(
     'INSERT INTO workouts (id, name, notes, created_at, updated_at, draft) VALUES (?, ?, ?, ?, ?, ?)',
     w.id, w.name, w.notes, w.created_at, w.updated_at, w.draft!,
@@ -200,13 +253,26 @@ export async function createWorkout(db: Db, name = 'New workout', opts: { id?: s
   return w;
 }
 
-export async function updateWorkout(db: Db, id: string, patch: Partial<Pick<Workout, 'name' | 'notes'>>) {
+export async function updateWorkout(db: Db, id: string, patch: Partial<Pick<Workout, 'name' | 'notes' | 'tags'>>) {
   const cur = await getWorkout(db, id);
   if (!cur) return;
+  const tags = cleanTags(patch.tags ?? cur.tags);
   await db.runAsync(
-    'UPDATE workouts SET name = ?, notes = ?, updated_at = ? WHERE id = ?',
-    patch.name ?? cur.name, patch.notes ?? cur.notes, now(), id,
+    'UPDATE workouts SET name = ?, notes = ?, tags = ?, updated_at = ? WHERE id = ?',
+    patch.name ?? cur.name, patch.notes ?? cur.notes, JSON.stringify(tags), now(), id,
   );
+}
+
+/** Trim, drop empties and case-insensitive duplicates. */
+export function cleanTags(tags: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const t of tags.map((x) => x.trim()).filter(Boolean)) {
+    if (seen.has(t.toLowerCase())) continue;
+    seen.add(t.toLowerCase());
+    out.push(t);
+  }
+  return out;
 }
 
 export async function deleteWorkout(db: Db, id: string): Promise<void> {
@@ -219,7 +285,7 @@ export async function duplicateWorkout(db: Db, id: string): Promise<Workout | nu
   let copy: Workout | null = null;
   await db.withTransactionAsync(async () => {
     copy = await createWorkout(db, `${w.name} (copy)`, { draft: true });
-    await updateWorkout(db, copy.id, { notes: w.notes });
+    await updateWorkout(db, copy.id, { notes: w.notes, tags: w.tags });
     const groups = await db.getAllAsync<WorkoutGroup>('SELECT * FROM workout_groups WHERE workout_id = ?', id);
     const gmap = new Map<string, string>();
     for (const g of groups) {

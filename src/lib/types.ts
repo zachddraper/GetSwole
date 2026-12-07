@@ -38,6 +38,7 @@ export interface Workout {
   id: string;
   name: string;
   notes: string;
+  tags: string[];
   created_at: string;
   updated_at: string;
   draft?: number;

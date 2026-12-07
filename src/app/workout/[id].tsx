@@ -4,8 +4,9 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { colors, space } from '../../components/theme';
 import { Button, Field, Input, styles } from '../../components/ui';
+import { TagEditor } from '../../components/TagEditor';
 import { WorkoutItemsEditor } from '../../components/WorkoutItemsEditor';
-import { deleteWorkout, duplicateWorkout, getWorkoutDetail, saveDraft, startSession, updateWorkout, type WorkoutDetail } from '../../db/repo';
+import { allWorkoutTags, deleteWorkout, duplicateWorkout, getWorkoutDetail, listWorkouts, saveDraft, startSession, updateWorkout, type WorkoutDetail } from '../../db/repo';
 import { exportWorkout } from '../../db/transfer';
 import { askIncludeWeights, sharePack } from '../../lib/files';
 import { useData, useDb, useMutate } from '../../lib/useData';
@@ -13,22 +14,27 @@ import { useDraftGuard } from '../../lib/useDraftGuard';
 
 export default function WorkoutEditor() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data: detail } = useData((db) => getWorkoutDetail(db, id), id);
-  if (!detail) return <View style={styles.screen} />;
-  return <WorkoutForm key={detail.workout.id} detail={detail} />;
+  const { data } = useData(async (db) => ({ detail: await getWorkoutDetail(db, id), tags: allWorkoutTags(await listWorkouts(db)) }), id);
+  if (!data?.detail) return <View style={styles.screen} />;
+  return <WorkoutForm key={data.detail.workout.id} detail={data.detail} allTags={data.tags} />;
 }
 
-function WorkoutForm({ detail }: { detail: WorkoutDetail }) {
+function WorkoutForm({ detail, allTags }: { detail: WorkoutDetail; allTags: string[] }) {
   const id = detail.workout.id;
   const db = useDb();
   const mutate = useMutate();
   const [name, setName] = useState(detail.workout.name);
   const [notes, setNotes] = useState(detail.workout.notes);
+  const [tags, setTags] = useState(detail.workout.tags);
 
   const isDraft = !!detail.workout.draft;
   const { markSaved } = useDraftGuard('workout', id, isDraft);
 
-  const saveMeta = () => mutate((db) => updateWorkout(db, id, { name: name.trim() || 'Untitled workout', notes }));
+  const saveMeta = () => mutate((db) => updateWorkout(db, id, { name: name.trim() || 'Untitled workout', notes, tags }));
+  const changeTags = (next: string[]) => {
+    setTags(next);
+    mutate((db) => updateWorkout(db, id, { tags: next }));
+  };
 
   const save = async () => {
     await saveMeta();
@@ -41,6 +47,9 @@ function WorkoutForm({ detail }: { detail: WorkoutDetail }) {
     <View>
       <Field label="Name">
         <Input value={name} onChangeText={setName} onEndEditing={saveMeta} placeholder="e.g. Upper body" selectTextOnFocus autoFocus={isDraft} />
+      </Field>
+      <Field label="Tags">
+        <TagEditor tags={tags} suggestions={allTags} onChange={changeTags} />
       </Field>
       <Field label="Notes">
         <Input value={notes} onChangeText={setNotes} onEndEditing={saveMeta} multiline placeholder="Optional" />

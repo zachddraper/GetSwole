@@ -14,6 +14,7 @@ export interface PackWorkout {
   id: string;
   name: string;
   notes: string;
+  tags?: string[];
   groups: { id: string; kind: GroupKind }[];
   items: {
     exercise_id: string;
@@ -99,6 +100,7 @@ function normalizeWorkout(raw: unknown): PackWorkout {
     id,
     name: str(r.name, 'Workout') || 'Workout',
     notes: str(r.notes),
+    tags: arr(r.tags).map((t) => str(t)).filter(Boolean),
     groups: arr(r.groups).map((g) => {
       const gg = g as Record<string, unknown>;
       return { id: str(gg.id), kind: gg.kind === 'circuit' ? 'circuit' : 'superset' };

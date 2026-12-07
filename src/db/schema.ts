@@ -124,6 +124,10 @@ export const MIGRATIONS: string[] = [
     data TEXT NOT NULL
   );
   `,
+  // v4: user-defined tags on workouts (JSON array of strings).
+  `
+  ALTER TABLE workouts ADD COLUMN tags TEXT NOT NULL DEFAULT '[]';
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

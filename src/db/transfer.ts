@@ -3,6 +3,7 @@ import type { Db, Param } from './db';
 import {
   createRoutine,
   getRoutine,
+  getWorkout,
   getSettings,
   insertExercise,
   listExercises,
@@ -33,7 +34,7 @@ function toPackExercise(e: Exercise, includeWeights: boolean): PackExercise {
 }
 
 async function loadPackWorkout(db: Db, id: string): Promise<PackWorkout | null> {
-  const w = await db.getFirstAsync<{ id: string; name: string; notes: string }>('SELECT * FROM workouts WHERE id = ?', id);
+  const w = await getWorkout(db, id);
   if (!w) return null;
   const groups = await db.getAllAsync<WorkoutGroup>('SELECT * FROM workout_groups WHERE workout_id = ?', id);
   const items = await db.getAllAsync<WorkoutItem>('SELECT * FROM workout_items WHERE workout_id = ? ORDER BY position', id);
@@ -41,6 +42,7 @@ async function loadPackWorkout(db: Db, id: string): Promise<PackWorkout | null> 
     id: w.id,
     name: w.name,
     notes: w.notes,
+    tags: w.tags,
     groups: groups.map((g) => ({ id: g.id, kind: g.kind })),
     items: items.map((i) => ({
       exercise_id: i.exercise_id,
@@ -199,8 +201,8 @@ async function insertPackWorkout(db: Db, pw: PackWorkout, exMap: Map<string, str
   const id = freshIds ? newId() : pw.id;
   const t = new Date().toISOString();
   await db.runAsync(
-    'INSERT INTO workouts (id, name, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
-    id, pw.name, pw.notes, t, t,
+    'INSERT INTO workouts (id, name, notes, tags, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+    id, pw.name, pw.notes, JSON.stringify(pw.tags ?? []), t, t,
   );
   const gMap = new Map<string, string>();
   for (const g of pw.groups) {

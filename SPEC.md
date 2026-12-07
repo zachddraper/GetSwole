@@ -72,9 +72,14 @@ Bottom tabs: **Today · Plan · History · Settings**.
    rest time, a rest countdown banner appears after each checked set (+15s / Skip). An **Edit** toggle
    switches to reorder/link/swap/configure mode. **Finish** saves to History (only completed sets are kept);
    **Discard** throws the session away.
-3. **Plan** — Segmented list: **Routines | Workouts | Exercises**. Search on exercises. Tap to edit, `+` to create.
+3. **Plan** — Segmented list: **Routines | Workouts | Exercises**. Every tab has a search bar with a compact `+`
+   button beside it (typing a name first and tapping `+` uses it as the new item's name). Tap a row to edit.
+   - **Workouts list** is grouped into collapsible sections by the routine(s) each workout is scheduled in
+     (active routine first, then by name), plus **Unassigned**. A workout in several routines shows under each.
+     Workouts can carry free-form **tags** (e.g. "Push", "Travel"); a row of tag chips above the list filters
+     by tag. While searching or filtering, all sections are expanded.
    - **Routine editor**: name, active toggle, rotation length (1–4 weeks), and for each weekday a picker of workout or Rest.
-   - **Workout editor**: name, notes, the item list (drag/link/swap/configure/remove), add exercise. Share button.
+   - **Workout editor**: name, tags (with suggestions from existing tags), notes, the item list (drag/link/swap/configure/remove), add exercise. Share button.
    - **Exercise editor** (popup/modal): all template fields; below it, PRs and recent history. Share button.
    - New routines, workouts and exercises are **drafts** until the user taps **Save**; leaving any other way
      discards them. Duplicate, Share and Delete only appear on saved items. Duplicates open as drafts named "… (copy)".
@@ -93,7 +98,7 @@ settings(key PK, value)                       -- units, active_routine_id, defau
 exercises(id PK, name, category, tags JSON, tracking, uses_weight, default_sets, default_reps,
           default_seconds, default_distance, distance_unit, rest_seconds, weight_increment,
           working_weight, notes, video_urls JSON, created_at, updated_at)
-workouts(id PK, name, notes, created_at, updated_at)
+workouts(id PK, name, notes, tags JSON, created_at, updated_at)
 workout_groups(id PK, workout_id FK, kind)    -- 'superset' | 'circuit'
 workout_items(id PK, workout_id FK, exercise_id FK, position, group_id FK NULL,
               sets, reps, seconds, distance, rest_seconds, notes)   -- NULL = use exercise default

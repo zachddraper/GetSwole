@@ -210,3 +210,39 @@ describe('snapshots', () => {
     expect((await listSnapshots(db))[0].reason).toBe('Before restore');
   });
 });
+
+describe('workout tags and grouping', () => {
+  it('cleans, saves, duplicates and shares tags', async () => {
+    const { db, w, r } = await seed();
+    expect(repo.cleanTags([' Push ', 'push', '', 'Legs'])).toEqual(['Push', 'Legs']);
+    await repo.updateWorkout(db, w.id, { tags: ['Push', 'Gym'] });
+    expect((await repo.getWorkout(db, w.id))?.tags).toEqual(['Push', 'Gym']);
+    const copy = (await repo.duplicateWorkout(db, w.id))!;
+    expect((await repo.getWorkout(db, copy.id))?.tags).toEqual(['Push', 'Gym']);
+
+    const friend = await makeTestDb();
+    await importShared(friend, parsePack(JSON.stringify(await exportRoutine(db, r.id, false))));
+    const [fw] = await repo.listWorkouts(friend);
+    expect(fw.tags).toEqual(['Push', 'Gym']);
+  });
+
+  it('groups workouts by routine with an Unassigned section', async () => {
+    const { db, w, r } = await seed();
+    const legs = await repo.createWorkout(db, 'Legs');
+    const loose = await repo.createWorkout(db, 'Loose');
+    const r2 = await repo.createRoutine(db, 'Alt');
+    await repo.setRoutineDay(db, r2.id, 0, 3, w.id);
+    await repo.setRoutineDay(db, r2.id, 0, 4, legs.id);
+    await repo.setRoutineDay(db, r2.id, 0, 5, legs.id);
+    const list = await repo.listWorkouts(db);
+    expect(list.find((x) => x.id === w.id)?.routines.map((x) => x.name)).toEqual(['Alt', 'Main']);
+    const sections = repo.groupWorkouts(list, r.id);
+    expect(sections.map((s) => [s.title, s.data.map((x) => x.name)])).toEqual([
+      ['Main', ['Upper']],
+      ['Alt', ['Legs', 'Upper']],
+      ['Unassigned', ['Loose']],
+    ]);
+    expect(loose.tags).toEqual([]);
+    expect(repo.allWorkoutTags([{ tags: ['b', 'A'] }, { tags: ['a'] }])).toEqual(['A', 'b']);
+  });
+});
