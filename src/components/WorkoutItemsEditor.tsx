@@ -140,6 +140,7 @@ export function WorkoutItemsEditor({
         data={items}
         keyExtractor={(r) => r.item.id}
         onReorder={onReorder}
+        testID="workout-items"
         ListHeaderComponent={header}
         ListFooterComponent={footer}
         contentContainerStyle={{ padding: space.lg, paddingBottom: 60 }}

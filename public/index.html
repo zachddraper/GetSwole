@@ -32,6 +32,14 @@
         height: 100%;
         flex: 1;
       }
+      /* The drag-to-reorder list sets touch-action: none (gesture handler default), which stops finger scrolling on
+         phones. Let the list scroll vertically, and only block scrolling when a touch starts on a drag handle. */
+      [data-testid='workout-items'] {
+        touch-action: pan-y !important;
+      }
+      [aria-label='Drag to reorder'] {
+        touch-action: none !important;
+      }
       /* iOS zooms into inputs with font-size < 16px. */
       input,
       textarea {
