@@ -1,5 +1,6 @@
+import { showAlert } from '../../components/Dialog';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Alert, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { colors, space } from '../../components/theme';
 import { Button, Card, Field, Input, styles } from '../../components/ui';
 import { deleteSession, getSession, getSessionSets, getSettings, updateSessionNotes } from '../../db/repo';
@@ -28,7 +29,7 @@ export default function HistoryDetail() {
   }
 
   const remove = () =>
-    Alert.alert('Delete this log?', 'This removes it from your history and PRs.', [
+    showAlert('Delete this log?', 'This removes it from your history and PRs.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',

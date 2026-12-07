@@ -26,6 +26,8 @@ export interface Settings {
   units: Units;
   activeRoutineId: string | null;
   defaultIncrement: number;
+  /** When the user last exported a backup file (ISO), if ever. */
+  lastBackupAt: string | null;
 }
 
 export async function getSettings(db: Db): Promise<Settings> {
@@ -36,6 +38,7 @@ export async function getSettings(db: Db): Promise<Settings> {
     units,
     activeRoutineId: m.get('active_routine_id') || null,
     defaultIncrement: Number(m.get('default_increment') ?? (units === 'kg' ? 2.5 : 5)),
+    lastBackupAt: m.get('last_backup_at') || null,
   };
 }
 
@@ -633,4 +636,10 @@ export async function exerciseHistory(db: Db, exerciseId: string): Promise<(Sess
      ORDER BY s.date DESC, s.started_at DESC, ss.set_index`,
     exerciseId,
   );
+}
+
+// ---------------------------------------------------------------- backups
+
+export async function markBackupExported(db: Db, now = new Date()) {
+  await setSetting(db, 'last_backup_at', now.toISOString());
 }

@@ -12,7 +12,13 @@ No exercises ship with the app. Build your library, import a friend's, or import
 
 See [SPEC.md](SPEC.md) for the full product and technical spec.
 
-## Run it
+## Use it on your phone (no App Store)
+
+Open **https://zachddraper.github.io/GetSwole/** in Safari (iPhone) or Chrome (Android), then
+**Share → Add to Home Screen** (iPhone) or **⋮ → Install app** (Android). It runs full screen, works offline,
+and keeps your data on the phone. The site is rebuilt automatically whenever `main` changes.
+
+## Run it from source
 
 Requires Node 22+.
 
@@ -28,6 +34,8 @@ To install it as a real app without Expo Go, build with EAS: `npx eas-cli@latest
 ## Develop
 
 ```bash
+npm run web         # run the web version locally
+npm run build:web   # build the installable web app into dist/ (GETSWOLE_BASE_URL=/GetSwole for GitHub Pages)
 npm test            # unit + database tests (Vitest, uses Node's built-in node:sqlite)
 npm run typecheck   # tsc --noEmit
 npm run lint        # eslint (expo config)

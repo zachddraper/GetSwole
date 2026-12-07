@@ -11,7 +11,7 @@ import {
   updateRoutine,
 } from './repo';
 import { newId } from '../lib/id';
-import { PACK_FORMAT, PACK_VERSION, type Pack, type PackExercise, type PackKind, type PackRoutine, type PackWorkout } from '../lib/pack';
+import { PACK_FORMAT, PACK_VERSION, packSummary, parsePack, type Pack, type PackExercise, type PackKind, type PackRoutine, type PackWorkout } from '../lib/pack';
 import type { Exercise, Session, SessionSet, WorkoutGroup, WorkoutItem } from '../lib/types';
 
 function emptyPack(kind: PackKind, includesWeights: boolean): Pack {
@@ -268,4 +268,52 @@ export async function restoreBackup(db: Db, pack: Pack): Promise<void> {
       }
     }
   });
+}
+
+// ---------------------------------------------------------------- automatic snapshots
+
+export const SNAPSHOTS_KEPT = 5;
+const OPEN_SNAPSHOT_MIN_HOURS = 20;
+
+export interface SnapshotInfo {
+  id: string;
+  created_at: string;
+  reason: string;
+  summary: string;
+}
+
+/** Save a full backup inside the app. Skips an empty library. Keeps the newest SNAPSHOTS_KEPT. */
+export async function takeSnapshot(db: Db, reason: string): Promise<SnapshotInfo | null> {
+  const pack = await exportBackup(db);
+  if (!pack.exercises.length && !pack.workouts.length && !pack.routines.length && !pack.sessions?.length) return null;
+  const snap: SnapshotInfo = { id: newId(), created_at: new Date().toISOString(), reason, summary: packSummary(pack) };
+  await db.runAsync(
+    'INSERT INTO snapshots (id, created_at, reason, summary, data) VALUES (?, ?, ?, ?, ?)',
+    snap.id, snap.created_at, snap.reason, snap.summary, JSON.stringify(pack),
+  );
+  await db.runAsync(
+    'DELETE FROM snapshots WHERE id NOT IN (SELECT id FROM snapshots ORDER BY created_at DESC, rowid DESC LIMIT ?)',
+    SNAPSHOTS_KEPT,
+  );
+  return snap;
+}
+
+/** Called when the app opens: snapshot unless one was taken recently. */
+export async function snapshotOnOpen(db: Db, now = new Date()): Promise<SnapshotInfo | null> {
+  const last = await db.getFirstAsync<{ created_at: string }>('SELECT created_at FROM snapshots ORDER BY created_at DESC, rowid DESC LIMIT 1');
+  if (last && now.getTime() - Date.parse(last.created_at) < OPEN_SNAPSHOT_MIN_HOURS * 3600 * 1000) return null;
+  return takeSnapshot(db, 'App opened');
+}
+
+export async function listSnapshots(db: Db): Promise<SnapshotInfo[]> {
+  return db.getAllAsync<SnapshotInfo>('SELECT id, created_at, reason, summary FROM snapshots ORDER BY created_at DESC, rowid DESC');
+}
+
+/** Restore a snapshot (replaces all data). A snapshot of the current data is taken first so it can be undone. */
+export async function restoreSnapshot(db: Db, id: string): Promise<void> {
+  const row = await db.getFirstAsync<{ data: string }>('SELECT data FROM snapshots WHERE id = ?', id);
+  if (!row) throw new Error('Snapshot not found');
+  const pack = parsePack(row.data);
+  await takeSnapshot(db, 'Before restore');
+  await restoreBackup(db, pack);
 }

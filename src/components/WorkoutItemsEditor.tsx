@@ -1,7 +1,8 @@
+import { showAlert } from './Dialog';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { memo, useState, type ReactElement } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import ReorderableList, { useReorderableDrag, type ReorderableListReorderEvent } from 'react-native-reorderable-list';
 import type { WorkoutDetail } from '../db/repo';
 import { removeItem, saveItemOrder, setGroupKind, updateItem } from '../db/repo';
@@ -14,7 +15,7 @@ import { ItemConfigModal } from './ItemConfigModal';
 import { PickerModal } from './PickerModal';
 import { colors, radius, space } from './theme';
 
-type Action = 'configure' | 'swap' | 'link' | 'unlink' | 'kind' | 'exercise' | 'remove';
+type Action = 'configure' | 'swap' | 'up' | 'down' | 'link' | 'unlink' | 'kind' | 'exercise' | 'remove';
 
 /**
  * Drag-to-reorder list of a workout's exercises with superset/circuit grouping, swap, configure and remove.
@@ -74,6 +75,12 @@ export function WorkoutItemsEditor({
       case 'configure':
         setConfigFor(r);
         break;
+      case 'up':
+        if (index > 0) onReorder({ from: index, to: index - 1 });
+        break;
+      case 'down':
+        if (index < items.length - 1) onReorder({ from: index, to: index + 1 });
+        break;
       case 'exercise':
         router.push(`/exercise/${r.exercise.id}`);
         break;
@@ -94,7 +101,7 @@ export function WorkoutItemsEditor({
         break;
       }
       case 'remove':
-        Alert.alert(`Remove ${r.exercise.name}?`, 'It is removed from this workout only.', [
+        showAlert(`Remove ${r.exercise.name}?`, 'It is removed from this workout only.', [
           { text: 'Cancel', style: 'cancel' },
           {
             text: 'Remove',
@@ -114,6 +121,8 @@ export function WorkoutItemsEditor({
   if (menuItem && menuFor != null) {
     menuOptions.push({ value: 'configure', label: 'Sets, reps & notes for this workout' });
     menuOptions.push({ value: 'swap', label: 'Swap for another exercise' });
+    if (menuFor > 0) menuOptions.push({ value: 'up', label: 'Move up' });
+    if (menuFor < items.length - 1) menuOptions.push({ value: 'down', label: 'Move down' });
     const linkedAbove = menuFor > 0 && !!menuItem.item.group_id && items[menuFor - 1].item.group_id === menuItem.item.group_id;
     if (menuFor > 0 && !linkedAbove) menuOptions.push({ value: 'link', label: 'Group with exercise above' });
     if (menuItem.item.group_id) {

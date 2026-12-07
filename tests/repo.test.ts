@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { makeTestDb } from './nodeDb';
 import * as repo from '../src/db/repo';
-import { exportBackup, exportRoutine, importShared, restoreBackup } from '../src/db/transfer';
+import {
+  exportBackup,
+  exportRoutine,
+  importShared,
+  listSnapshots,
+  restoreBackup,
+  restoreSnapshot,
+  snapshotOnOpen,
+  SNAPSHOTS_KEPT,
+  takeSnapshot,
+} from '../src/db/transfer';
 import { parsePack } from '../src/lib/pack';
 
 async function seed() {
@@ -178,5 +188,25 @@ describe('drafts and duplicates', () => {
     const wc = (await repo.duplicateWorkout(db, w.id))!;
     expect((await repo.getWorkoutDetail(db, wc.id))!.items).toHaveLength(1);
     expect(await repo.listWorkouts(db)).toHaveLength(1);
+  });
+});
+
+describe('snapshots', () => {
+  it('skips empty data, throttles on open, keeps the newest few, and restores', async () => {
+    const db = await makeTestDb();
+    expect(await snapshotOnOpen(db)).toBeNull(); // nothing to save yet
+    const ex = await repo.createExercise(db, { name: 'Squat' });
+    expect(await snapshotOnOpen(db)).not.toBeNull();
+    expect(await snapshotOnOpen(db)).toBeNull(); // throttled
+    expect(await snapshotOnOpen(db, new Date(Date.now() + 21 * 3600e3))).not.toBeNull();
+    for (let i = 0; i < 6; i++) await takeSnapshot(db, `t${i}`);
+    const snaps = await listSnapshots(db);
+    expect(snaps).toHaveLength(SNAPSHOTS_KEPT);
+
+    await repo.deleteExercise(db, ex.id);
+    await repo.createExercise(db, { name: 'Lunge' });
+    await restoreSnapshot(db, snaps[0].id);
+    expect((await repo.listExercises(db)).map((e) => e.name)).toEqual(['Squat']);
+    expect((await listSnapshots(db))[0].reason).toBe('Before restore');
   });
 });

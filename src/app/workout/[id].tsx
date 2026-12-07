@@ -1,6 +1,7 @@
+import { showAlert } from '../../components/Dialog';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { colors, space } from '../../components/theme';
 import { Button, Field, Input, styles } from '../../components/ui';
 import { WorkoutItemsEditor } from '../../components/WorkoutItemsEditor';
@@ -92,7 +93,7 @@ function WorkoutForm({ detail }: { detail: WorkoutDetail }) {
             icon="trash-outline"
             kind="danger"
             onPress={() =>
-              Alert.alert(`Delete "${detail.workout.name}"?`, 'Days that use it become rest days. History is kept.', [
+              showAlert(`Delete "${detail.workout.name}"?`, 'Days that use it become rest days. History is kept.', [
                 { text: 'Cancel', style: 'cancel' },
                 {
                   text: 'Delete',

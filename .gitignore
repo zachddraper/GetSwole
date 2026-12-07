@@ -41,3 +41,6 @@ yarn-error.*
 /android
 *.getswole.json
 *.csv
+
+# web build
+public/sqljs/

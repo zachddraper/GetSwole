@@ -160,6 +160,26 @@ then drops into a routine. Rows with the same name become one exercise.
 - Pure logic (schedule, groups, PRs, share format, CSV) lives in `src/lib` and is unit-tested with Vitest;
   the repository layer is tested against Node's built-in `node:sqlite`.
 
+### 7.1 Web app (PWA)
+
+Because installing on iPhone without a paid Apple developer account isn't practical, the same codebase also ships as
+an installable web app on GitHub Pages:
+
+- **Database:** `src/db/DbProvider.web.tsx` swaps expo-sqlite for sql.js (SQLite compiled to WebAssembly) kept in
+  memory and saved to IndexedDB shortly after every write (and immediately when the app is backgrounded). No special
+  server headers are needed. `navigator.storage.persist()` is requested.
+- **Platform shims:** `Dialog.tsx` (react-native-web's `Alert` is a no-op), `files.web.ts` (Web Share API with
+  download fallback; `<input type=file>` for imports).
+- **Offline/installable:** `public/manifest.webmanifest`, icons, and a generated service worker that precaches the
+  whole build (`scripts/build-web.mjs`). `404.html` = `index.html` so deep links work on GitHub Pages.
+- **Deploy:** `.github/workflows/deploy-web.yml` builds on every push to `main` and publishes to the `gh-pages` branch.
+
+### 7.2 Data safety
+
+All data is local by design (no accounts). In addition to manual backup files, the app keeps **automatic
+snapshots** (full backups stored in a `snapshots` table) when it opens (at most every 20 hours) and after each
+finished workout. The newest 5 are kept and can be restored from Settings; restoring first snapshots the current data.
+
 ## 8. Roadmap after v1
 
 1. Charts per exercise (weight/volume/e1RM over time).

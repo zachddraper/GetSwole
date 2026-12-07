@@ -1,6 +1,7 @@
+import { showAlert } from '../../components/Dialog';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, Switch, Text, View } from 'react-native';
+import { ScrollView, Switch, Text, View } from 'react-native';
 import { PickerModal } from '../../components/PickerModal';
 import { colors, space } from '../../components/theme';
 import { Button, Card, Field, Input, ListRow, SectionTitle, Segmented, styles } from '../../components/ui';
@@ -148,7 +149,7 @@ function RoutineForm({
           icon="trash-outline"
           kind="danger"
           onPress={() =>
-            Alert.alert(`Delete "${routine.name}"?`, 'Workouts and history are kept.', [
+            showAlert(`Delete "${routine.name}"?`, 'Workouts and history are kept.', [
               { text: 'Cancel', style: 'cancel' },
               {
                 text: 'Delete',

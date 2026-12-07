@@ -114,6 +114,16 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE workouts ADD COLUMN draft INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE exercises ADD COLUMN draft INTEGER NOT NULL DEFAULT 0;
   `,
+  // v3: automatic snapshots (full backups kept inside the app; the newest few are retained).
+  `
+  CREATE TABLE snapshots (
+    id TEXT PRIMARY KEY NOT NULL,
+    created_at TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    data TEXT NOT NULL
+  );
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

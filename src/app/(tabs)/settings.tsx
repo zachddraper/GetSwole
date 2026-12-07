@@ -1,26 +1,38 @@
-import { Alert, Linking, ScrollView, Text } from 'react-native';
+import { showAlert } from '../../components/Dialog';
+import { Linking, ScrollView, Text, View } from 'react-native';
 import { colors, space } from '../../components/theme';
 import { Button, Card, Field, NumberInput, SectionTitle, Segmented, styles } from '../../components/ui';
 import { getSettings, setSetting } from '../../db/repo';
-import { exportBackup, importShared, restoreBackup } from '../../db/transfer';
+import { importShared, listSnapshots, restoreBackup, restoreSnapshot, type SnapshotInfo } from '../../db/transfer';
+import { exportBackupFile } from '../../lib/backup';
 import { csvToPack } from '../../lib/csvImport';
-import { pickTextFile, sharePack } from '../../lib/files';
+import { pickTextFile } from '../../lib/files';
 import { newId } from '../../lib/id';
 import { PackError, packSummary, parsePack, type Pack } from '../../lib/pack';
 import type { Units } from '../../lib/types';
-import { toLocalDate } from '../../lib/dates';
 import { useData, useMutate } from '../../lib/useData';
 
 const REPO_URL = 'https://github.com/zachddraper/GetSwole';
 
 export default function SettingsScreen() {
   const mutate = useMutate();
-  const { data: settings } = useData((db) => getSettings(db));
+  const { data } = useData(async (db) => ({ settings: await getSettings(db), snapshots: await listSnapshots(db) }));
+  const settings = data?.settings;
 
-  const backup = async () => {
-    const pack = await mutate((db) => exportBackup(db));
-    await sharePack(pack, `getswole-backup-${toLocalDate()}`);
-  };
+  const backup = () => mutate((db) => exportBackupFile(db));
+
+  const restoreSnap = (s: SnapshotInfo) =>
+    showAlert('Restore this snapshot?', `Replaces everything with ${s.summary} from ${formatWhen(s.created_at)}. Your current data is snapshotted first, so you can undo.`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Restore',
+        style: 'destructive',
+        onPress: async () => {
+          await mutate((db) => restoreSnapshot(db, s.id));
+          showAlert('Restored', 'Snapshot restored.');
+        },
+      },
+    ]);
 
   const readPack = async (): Promise<Pack | null> => {
     const f = await pickTextFile();
@@ -29,7 +41,7 @@ export default function SettingsScreen() {
       if (/\.csv$/i.test(f.name) || !f.text.trimStart().startsWith('{')) return csvToPack(f.text, newId);
       return parsePack(f.text);
     } catch (e) {
-      Alert.alert('Could not import', e instanceof PackError ? e.message : String(e));
+      showAlert('Could not import', e instanceof PackError ? e.message : String(e));
       return null;
     }
   };
@@ -38,17 +50,17 @@ export default function SettingsScreen() {
     const pack = await readPack();
     if (!pack) return;
     if (pack.kind !== 'backup') {
-      Alert.alert('Not a backup', 'Use "Import from file" for shared routines, workouts and exercises.');
+      showAlert('Not a backup', 'Use "Import from file" for shared routines, workouts and exercises.');
       return;
     }
-    Alert.alert('Replace all data?', `This deletes everything on this phone and restores ${packSummary(pack)}.`, [
+    showAlert('Replace all data?', `This deletes everything on this phone and restores ${packSummary(pack)}.`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Restore',
         style: 'destructive',
         onPress: async () => {
           await mutate((db) => restoreBackup(db, pack));
-          Alert.alert('Restored', 'Your backup has been restored.');
+          showAlert('Restored', 'Your backup has been restored.');
         },
       },
     ]);
@@ -58,13 +70,13 @@ export default function SettingsScreen() {
     const pack = await readPack();
     if (!pack) return;
     if (pack.kind === 'backup') {
-      Alert.alert('This is a full backup', 'Import its routines, workouts and exercises as copies? History is not imported. Use "Restore backup" to restore everything.', [
+      showAlert('This is a full backup', 'Import its routines, workouts and exercises as copies? History is not imported. Use "Restore backup" to restore everything.', [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Import copies', onPress: () => doImport(pack) },
       ]);
       return;
     }
-    Alert.alert('Import?', `Add ${packSummary(pack)} to your library.`, [
+    showAlert('Import?', `Add ${packSummary(pack)} to your library.`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Import', onPress: () => doImport(pack) },
     ]);
@@ -78,10 +90,10 @@ export default function SettingsScreen() {
       r.exercisesAdded && `${r.exercisesAdded} new exercise(s)`,
       r.exercisesReused && `${r.exercisesReused} exercise(s) matched ones you already had`,
     ].filter(Boolean);
-    Alert.alert('Imported', lines.join('\n') || 'Nothing to import.');
+    showAlert('Imported', lines.join('\n') || 'Nothing to import.');
   };
 
-  if (!settings) return null;
+  if (!settings || !data) return null;
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -113,6 +125,29 @@ export default function SettingsScreen() {
         </Text>
         <Button title="Back up to file" icon="cloud-upload-outline" onPress={backup} style={{ marginBottom: space.sm }} />
         <Button title="Restore backup" icon="cloud-download-outline" kind="secondary" onPress={restore} />
+        <Text style={{ color: colors.muted, marginTop: space.md, fontSize: 13 }}>
+          {settings.lastBackupAt ? `Last backup file: ${formatWhen(settings.lastBackupAt)}` : 'No backup file yet.'}
+        </Text>
+      </Card>
+
+      <SectionTitle>Automatic snapshots</SectionTitle>
+      <Card>
+        <Text style={{ color: colors.muted, marginBottom: space.sm }}>
+          Saved inside the app when you open it (once a day) and after each workout. The last 5 are kept. They undo mistakes, but
+          they live on this phone, so still keep a backup file.
+        </Text>
+        {!data.snapshots.length && <Text style={{ color: colors.muted }}>None yet.</Text>}
+        {data.snapshots.map((s) => (
+          <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderTopWidth: 0.5, borderTopColor: colors.border }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontWeight: '600' }}>{formatWhen(s.created_at)}</Text>
+              <Text style={{ color: colors.muted, fontSize: 13 }}>
+                {s.reason} · {s.summary}
+              </Text>
+            </View>
+            <Button title="Restore" kind="ghost" onPress={() => restoreSnap(s)} />
+          </View>
+        ))}
       </Card>
 
       <SectionTitle>Import</SectionTitle>
@@ -134,3 +169,7 @@ export default function SettingsScreen() {
   );
 }
 
+
+function formatWhen(iso: string): string {
+  return new Date(iso).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}

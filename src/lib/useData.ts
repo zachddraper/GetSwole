@@ -1,7 +1,7 @@
 import { useIsFocused } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react';
 import type { Db } from '../db/db';
+import { useDb } from '../db/DbProvider';
 
 // A tiny "something changed" bus. Mutations call invalidate(); loaded screens refetch.
 let version = 0;
@@ -18,9 +18,7 @@ function subscribe(l: () => void) {
 }
 const getVersion = () => version;
 
-export function useDb(): Db {
-  return useSQLiteContext() as unknown as Db;
-}
+export { useDb };
 
 /**
  * Load data from the database. Reloads when the screen gains focus, when `key` changes,

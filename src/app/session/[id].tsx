@@ -1,8 +1,9 @@
+import { showAlert } from '../../components/Dialog';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { RestBanner, SetTimer } from '../../components/Timers';
 import { colors, radius, space } from '../../components/theme';
 import { Button, Card, Field, IconButton, Input, NumberInput, styles } from '../../components/ui';
@@ -20,6 +21,7 @@ import {
   updateSessionNotes,
   type SetValues,
 } from '../../db/repo';
+import { takeSnapshot } from '../../db/transfer';
 import { formatSeconds } from '../../lib/dates';
 import { describeTarget, formatWeight } from '../../lib/format';
 import type { GroupKind, ResolvedItem, SessionSet } from '../../lib/types';
@@ -59,18 +61,19 @@ export default function SessionScreen() {
 
   const finish = () => {
     if (!sets.length) {
-      Alert.alert('No sets checked off', 'Discard this workout instead?', [
+      showAlert('No sets checked off', 'Discard this workout instead?', [
         { text: 'Keep going', style: 'cancel' },
         { text: 'Discard', style: 'destructive', onPress: discard },
       ]);
       return;
     }
-    Alert.alert('Finish workout?', `${sets.length} set${sets.length === 1 ? '' : 's'} will be saved to History.`, [
+    showAlert('Finish workout?', `${sets.length} set${sets.length === 1 ? '' : 's'} will be saved to History.`, [
       { text: 'Keep going', style: 'cancel' },
       {
         text: 'Finish',
         onPress: async () => {
           await mutate((db) => finishSession(db, id, notes ?? undefined));
+          await mutate((db) => takeSnapshot(db, `Finished ${session.workout_name}`)).catch(() => {});
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
           router.replace(`/history/${id}`);
         },
@@ -84,7 +87,7 @@ export default function SessionScreen() {
   };
 
   const confirmDiscard = () =>
-    Alert.alert('Discard workout?', 'Nothing from this session will be saved.', [
+    showAlert('Discard workout?', 'Nothing from this session will be saved.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Discard', style: 'destructive', onPress: discard },
     ]);

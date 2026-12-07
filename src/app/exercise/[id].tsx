@@ -1,6 +1,7 @@
+import { showAlert } from '../../components/Dialog';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Linking, ScrollView, Switch, Text, View } from 'react-native';
+import { Linking, ScrollView, Switch, Text, View } from 'react-native';
 import { colors, space } from '../../components/theme';
 import { Button, Card, Chip, Field, IconButton, Input, NumberInput, SectionTitle, Segmented, styles } from '../../components/ui';
 import { deleteExercise, duplicateExercise, exerciseHistory, getExercise, getSettings, saveDraft, updateExercise, type Settings } from '../../db/repo';
@@ -67,7 +68,7 @@ function ExerciseForm({
     });
 
   const remove = () =>
-    Alert.alert(`Delete "${draft.name}"?`, 'It is removed from every workout. Your logged history is kept.', [
+    showAlert(`Delete "${draft.name}"?`, 'It is removed from every workout. Your logged history is kept.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -112,7 +113,15 @@ function ExerciseForm({
               key={k}
               label={TRACKING_LABELS[k]}
               active={t === k}
-              onPress={() => set({ tracking: k, uses_weight: k === 'weight_reps' ? true : k === 'reps' ? false : draft.uses_weight })}
+              onPress={() =>
+                set({
+                  tracking: k,
+                  // Sensible defaults when switching type; the user can still change any of them.
+                  uses_weight: k === 'weight_reps' ? true : k === 'to_failure' ? draft.uses_weight : false,
+                  default_seconds: k === 'time' ? (draft.default_seconds ?? 30) : draft.default_seconds,
+                  default_distance: k === 'distance' ? (draft.default_distance ?? 1) : draft.default_distance,
+                })
+              }
             />
           ))}
         </View>

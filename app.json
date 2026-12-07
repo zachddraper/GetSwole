@@ -21,7 +21,12 @@
       "package": "com.zachddraper.getswole"
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "output": "single",
+      "favicon": "./public/icons/icon-192.png",
+      "name": "GetSwole",
+      "shortName": "GetSwole",
+      "themeColor": "#F4F5F7",
+      "backgroundColor": "#F4F5F7"
     },
     "scheme": "getswole",
     "plugins": [

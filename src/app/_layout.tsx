@@ -1,12 +1,10 @@
 import * as Crypto from 'expo-crypto';
 import { Stack } from 'expo-router';
-import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { colors } from '../components/theme';
-import type { Db } from '../db/db';
-import { discardDrafts } from '../db/repo';
-import { migrate } from '../db/schema';
+import { DialogHost } from '../components/Dialog';
+import { DbProvider } from '../db/DbProvider';
 import { setIdGenerator } from '../lib/id';
 
 setIdGenerator(Crypto.randomUUID);
@@ -14,13 +12,7 @@ setIdGenerator(Crypto.randomUUID);
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <SQLiteProvider
-        databaseName="getswole.db"
-        onInit={async (db) => {
-          await migrate(db as unknown as Db);
-          await discardDrafts(db as unknown as Db);
-        }}
-      >
+      <DbProvider>
         <StatusBar style="dark" />
         <Stack
           screenOptions={{
@@ -42,7 +34,8 @@ export default function RootLayout() {
           <Stack.Screen name="pick-exercise" options={{ title: 'Choose exercise', presentation: 'modal' }} />
           <Stack.Screen name="history/[id]" options={{ title: 'Workout log' }} />
         </Stack>
-      </SQLiteProvider>
+        <DialogHost />
+      </DbProvider>
     </GestureHandlerRootView>
   );
 }

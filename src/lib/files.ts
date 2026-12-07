@@ -1,6 +1,6 @@
+import { showAlert } from '../components/Dialog';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import { Alert } from 'react-native';
 import { packFileName, type Pack } from './pack';
 
 /** Write a pack to a temp file and open the OS share sheet. */
@@ -10,7 +10,7 @@ export async function sharePack(pack: Pack, title: string): Promise<void> {
   file.create();
   file.write(JSON.stringify(pack, null, 2));
   if (!(await Sharing.isAvailableAsync())) {
-    Alert.alert('Sharing unavailable', `Saved to ${file.uri}`);
+    showAlert('Sharing unavailable', `Saved to ${file.uri}`);
     return;
   }
   await Sharing.shareAsync(file.uri, { mimeType: 'application/json', dialogTitle: `Share ${title}`, UTI: 'public.json' });
@@ -26,7 +26,7 @@ export async function pickTextFile(): Promise<{ name: string; text: string } | n
 
 /** Ask whether to include working weights, then run the callback. */
 export function askIncludeWeights(run: (includeWeights: boolean) => void) {
-  Alert.alert('Include your weights?', 'History is never shared. Your friend gets their own copy.', [
+  showAlert('Include your weights?', 'History is never shared. Your friend gets their own copy.', [
     { text: 'Cancel', style: 'cancel' },
     { text: 'Without weights', onPress: () => run(false) },
     { text: 'With weights', onPress: () => run(true) },
