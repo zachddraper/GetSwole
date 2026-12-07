@@ -3,14 +3,15 @@ import { Tabs } from 'expo-router/tabs';
 import { Platform, type ViewStyle } from 'react-native';
 import { colors } from '../../components/theme';
 
-// Taller bar with the icons lifted off the bottom edge. On the web (home-screen app on iPhone) the home-indicator
-// inset comes from CSS env(); max() keeps a minimum gap even if the browser reports 0.
+// Bar with equal space above the icons and below the labels. On the web (home-screen app on iPhone) the gap is
+// sized from the home-indicator inset (CSS env(), about 34px on Face ID iPhones), with a minimum if it's reported as 0.
+const PAD = 'calc(max(env(safe-area-inset-bottom), 16px) * 0.7)';
 const tabBarStyle: ViewStyle | undefined =
   Platform.OS === 'web'
     ? ({
-        height: 'calc(72px + max(env(safe-area-inset-bottom), 20px))',
-        paddingTop: 8,
-        paddingBottom: 'calc(10px + max(env(safe-area-inset-bottom), 20px))',
+        height: `calc(54px + 2 * ${PAD})`,
+        paddingTop: PAD,
+        paddingBottom: PAD,
       } as unknown as ViewStyle)
     : { paddingTop: 6 };
 
