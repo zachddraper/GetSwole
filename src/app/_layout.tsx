@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { colors } from '../components/theme';
 import type { Db } from '../db/db';
+import { discardDrafts } from '../db/repo';
 import { migrate } from '../db/schema';
 import { setIdGenerator } from '../lib/id';
 
@@ -13,10 +14,21 @@ setIdGenerator(Crypto.randomUUID);
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <SQLiteProvider databaseName="getswole.db" onInit={(db) => migrate(db as unknown as Db)}>
+      <SQLiteProvider
+        databaseName="getswole.db"
+        onInit={async (db) => {
+          await migrate(db as unknown as Db);
+          await discardDrafts(db as unknown as Db);
+        }}
+      >
         <StatusBar style="dark" />
         <Stack
           screenOptions={{
+            // iOS 26 makes native headers transparent by default, which hid the top of forms under the header.
+            headerTransparent: false,
+            headerStyle: { backgroundColor: colors.bg },
+            headerShadowVisible: false,
+            headerBackButtonDisplayMode: 'minimal',
             headerTintColor: colors.accent,
             headerTitleStyle: { color: colors.text },
             contentStyle: { backgroundColor: colors.bg },

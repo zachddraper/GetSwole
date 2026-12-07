@@ -22,9 +22,9 @@ export default function PickExercise() {
   };
 
   const createAndChoose = async () => {
-    const e = await mutate((db) => createExercise(db, { name: q.trim() || 'New exercise' }));
+    const e = await mutate((db) => createExercise(db, { name: q.trim() || 'New exercise' }, { draft: true }));
     await choose(e.id);
-    router.push(`/exercise/${e.id}?new=1`);
+    router.push(`/exercise/${e.id}`);
   };
 
   const needle = q.trim().toLowerCase();

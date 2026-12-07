@@ -22,14 +22,14 @@ export default function PlanScreen() {
 
   const create = async () => {
     if (tab === 'routines') {
-      const r = await mutate((db) => createRoutine(db));
+      const r = await mutate((db) => createRoutine(db, 'New routine', { draft: true }));
       router.push(`/routine/${r.id}`);
     } else if (tab === 'workouts') {
-      const w = await mutate((db) => createWorkout(db));
+      const w = await mutate((db) => createWorkout(db, 'New workout', { draft: true }));
       router.push(`/workout/${w.id}`);
     } else {
-      const e = await mutate((db) => createExercise(db, { name: q.trim() || 'New exercise' }));
-      router.push(`/exercise/${e.id}?new=1`);
+      const e = await mutate((db) => createExercise(db, { name: q.trim() || 'New exercise' }, { draft: true }));
+      router.push(`/exercise/${e.id}`);
     }
   };
 

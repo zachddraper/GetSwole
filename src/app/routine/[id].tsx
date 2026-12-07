@@ -4,12 +4,13 @@ import { Alert, ScrollView, Switch, Text, View } from 'react-native';
 import { PickerModal } from '../../components/PickerModal';
 import { colors, space } from '../../components/theme';
 import { Button, Card, Field, Input, ListRow, SectionTitle, Segmented, styles } from '../../components/ui';
-import { deleteRoutine, getRoutine, getSettings, listWorkouts, setRoutineDay, setSetting, updateRoutine, type Settings } from '../../db/repo';
+import { deleteRoutine, duplicateRoutine, getRoutine, saveDraft, getSettings, listWorkouts, setRoutineDay, setSetting, updateRoutine, type Settings } from '../../db/repo';
 import { exportRoutine } from '../../db/transfer';
 import { toLocalDate, WEEKDAYS } from '../../lib/dates';
 import { askIncludeWeights, sharePack } from '../../lib/files';
 import { weekIndexFor } from '../../lib/schedule';
 import { useData, useDb, useMutate } from '../../lib/useData';
+import { useDraftGuard } from '../../lib/useDraftGuard';
 
 const UNSET = '__unset__';
 const REST = '__rest__';
@@ -37,6 +38,8 @@ function RoutineForm({
   const [name, setName] = useState(data.r.routine.name);
   const [week, setWeek] = useState(0);
   const [pickDay, setPickDay] = useState<number | null>(null);
+  const isDraft = !!data.r.routine.draft;
+  const { markSaved } = useDraftGuard('routine', id, isDraft);
 
   const { routine, days } = data.r;
   const active = data.settings.activeRoutineId === id;
@@ -44,6 +47,19 @@ function RoutineForm({
   const currentWeek = weekIndexFor(routine, new Date());
 
   const saveName = () => mutate((db) => updateRoutine(db, id, { name: name.trim() || 'Untitled routine' }));
+
+  const save = async () => {
+    await saveName();
+    if (isDraft) await mutate((db) => saveDraft(db, 'routine', id));
+    markSaved();
+    router.back();
+  };
+
+  const duplicate = async () => {
+    await saveName();
+    const copy = await mutate((db) => duplicateRoutine(db, id));
+    if (copy) router.replace(`/routine/${copy.id}`);
+  };
 
   const dayLabel = (weekday: number) => {
     const d = days.find((x) => x.week_index === week && x.weekday === weekday);
@@ -60,10 +76,15 @@ function RoutineForm({
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Stack.Screen options={{ title: name || 'Routine' }} />
+      <Stack.Screen
+        options={{
+          title: isDraft ? 'New routine' : name || 'Routine',
+          headerLeft: isDraft ? () => <Button title="Cancel" kind="ghost" onPress={() => router.back()} /> : undefined,
+        }}
+      />
       <Card>
         <Field label="Name">
-          <Input value={name} onChangeText={setName} onEndEditing={saveName} selectTextOnFocus />
+          <Input value={name} onChangeText={setName} onEndEditing={saveName} selectTextOnFocus autoFocus={isDraft} />
         </Field>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View style={{ flex: 1 }}>
@@ -112,6 +133,10 @@ function RoutineForm({
       </View>
 
       <View style={{ marginTop: space.xl, gap: space.sm }}>
+        <Button title="Save" icon="checkmark" onPress={save} />
+        {!isDraft && (
+          <>
+        <Button title="Duplicate routine" icon="copy-outline" kind="secondary" onPress={duplicate} />
         <Button
           title="Share routine"
           icon="share-outline"
@@ -136,6 +161,8 @@ function RoutineForm({
             ])
           }
         />
+          </>
+        )}
       </View>
 
       <PickerModal<string>

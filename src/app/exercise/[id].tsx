@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Alert, Linking, ScrollView, Switch, Text, View } from 'react-native';
 import { colors, space } from '../../components/theme';
 import { Button, Card, Chip, Field, IconButton, Input, NumberInput, SectionTitle, Segmented, styles } from '../../components/ui';
-import { deleteExercise, exerciseHistory, getExercise, getSettings, updateExercise, type Settings } from '../../db/repo';
+import { deleteExercise, duplicateExercise, exerciseHistory, getExercise, getSettings, saveDraft, updateExercise, type Settings } from '../../db/repo';
 import { exportExercise } from '../../db/transfer';
 import { formatDate, formatSeconds } from '../../lib/dates';
 import { askIncludeWeights, sharePack } from '../../lib/files';
@@ -11,6 +11,7 @@ import { describeSet, formatWeight } from '../../lib/format';
 import { computePRs } from '../../lib/prs';
 import { TRACKING_LABELS, type DistanceUnit, type Exercise, type Tracking } from '../../lib/types';
 import { useData, useDb, useMutate } from '../../lib/useData';
+import { useDraftGuard } from '../../lib/useDraftGuard';
 
 export default function ExerciseScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -38,13 +39,25 @@ function ExerciseForm({
   const [tagsText, setTagsText] = useState(exercise.tags.join(', '));
   const [videosText, setVideosText] = useState(exercise.video_urls.join('\n'));
 
+  const isNew = !!exercise.draft;
+  const { markSaved } = useDraftGuard('exercise', id, isNew);
   const set = (patch: Partial<Exercise>) => setDraft({ ...draft, ...patch });
 
   const save = async (close = true) => {
     const tags = tagsText.split(',').map((t) => t.trim()).filter(Boolean);
     const video_urls = videosText.split(/\s+/).map((t) => t.trim()).filter(Boolean);
     await mutate((db) => updateExercise(db, id, { ...draft, name: draft.name.trim() || 'Untitled', tags, video_urls }));
-    if (close) router.back();
+    if (close) {
+      if (isNew) await mutate((db) => saveDraft(db, 'exercise', id));
+      markSaved();
+      router.back();
+    }
+  };
+
+  const duplicate = async () => {
+    await save(false);
+    const copy = await mutate((db) => duplicateExercise(db, id));
+    if (copy) router.replace(`/exercise/${copy.id}`);
   };
 
   const share = () =>
@@ -74,14 +87,14 @@ function ExerciseForm({
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Stack.Screen
         options={{
-          title: draft.name || 'Exercise',
+          title: isNew ? 'New exercise' : draft.name || 'Exercise',
           headerLeft: () => <Button title="Cancel" kind="ghost" onPress={() => router.back()} />,
           headerRight: () => <Button title="Save" kind="ghost" onPress={() => save()} />,
         }}
       />
       <Card>
         <Field label="Name">
-          <Input value={draft.name} onChangeText={(name) => set({ name })} placeholder="e.g. Goblet squat" autoFocus={!draft.name || draft.name === 'New exercise'} selectTextOnFocus />
+          <Input value={draft.name} onChangeText={(name) => set({ name })} placeholder="e.g. Goblet squat" autoFocus={isNew} selectTextOnFocus />
         </Field>
         <Field label="Category">
           <Input value={draft.category} onChangeText={(category) => set({ category })} placeholder="e.g. Strength, Warmup, Stretch" />
@@ -199,9 +212,14 @@ function ExerciseForm({
         </>
       )}
 
-      <Button title="Save" onPress={() => save()} style={{ marginBottom: space.sm }} />
-      <Button title="Share exercise" kind="secondary" icon="share-outline" onPress={share} style={{ marginBottom: space.sm }} />
-      <Button title="Delete exercise" kind="danger" icon="trash-outline" onPress={remove} />
+      <Button title="Save" icon="checkmark" onPress={() => save()} style={{ marginBottom: space.sm }} />
+      {!isNew && (
+        <>
+          <Button title="Duplicate exercise" kind="secondary" icon="copy-outline" onPress={duplicate} style={{ marginBottom: space.sm }} />
+          <Button title="Share exercise" kind="ghost" icon="share-outline" onPress={share} style={{ marginBottom: space.sm }} />
+          <Button title="Delete exercise" kind="danger" icon="trash-outline" onPress={remove} />
+        </>
+      )}
     </ScrollView>
   );
 }

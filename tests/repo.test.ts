@@ -133,3 +133,50 @@ describe('transfer', () => {
     expect(t.workout?.id).toBe(w.id);
   });
 });
+
+describe('drafts and duplicates', () => {
+  it('new items stay hidden until saved and are deleted if discarded', async () => {
+    const db = await makeTestDb();
+    const r = await repo.createRoutine(db, 'Draft routine', { draft: true });
+    const w = await repo.createWorkout(db, 'Draft workout', { draft: true });
+    const e = await repo.createExercise(db, { name: 'Draft ex' }, { draft: true });
+    expect(await repo.listRoutines(db)).toHaveLength(0);
+    expect(await repo.listWorkouts(db)).toHaveLength(0);
+    expect(await repo.listExercises(db)).toHaveLength(0);
+    expect((await repo.getSettings(db)).activeRoutineId).toBeNull();
+
+    await repo.saveDraft(db, 'routine', r.id);
+    expect((await repo.listRoutines(db)).map((x) => x.id)).toEqual([r.id]);
+    expect((await repo.getSettings(db)).activeRoutineId).toBe(r.id);
+
+    await repo.discardDraft(db, 'workout', w.id);
+    await repo.discardDraft(db, 'routine', r.id); // saved: no-op
+    expect(await repo.getWorkout(db, w.id)).toBeNull();
+    expect(await repo.listRoutines(db)).toHaveLength(1);
+
+    await repo.discardDrafts(db);
+    expect(await repo.getExercise(db, e.id)).toBeNull();
+  });
+
+  it('duplicates routines, workouts and exercises as drafts', async () => {
+    const db = await makeTestDb();
+    const ex = await repo.createExercise(db, { name: 'Squat', working_weight: 225, notes: 'deep' });
+    const w = await repo.createWorkout(db, 'Legs');
+    await repo.addItem(db, w.id, ex.id);
+    const r = await repo.createRoutine(db, 'Main');
+    await repo.updateRoutine(db, r.id, { cycle_weeks: 2 });
+    await repo.setRoutineDay(db, r.id, 1, 3, w.id);
+
+    const rc = (await repo.duplicateRoutine(db, r.id))!;
+    const rcFull = (await repo.getRoutine(db, rc.id))!;
+    expect(rcFull.routine).toMatchObject({ name: 'Main (copy)', cycle_weeks: 2, draft: 1 });
+    expect(rcFull.days).toEqual([{ routine_id: rc.id, week_index: 1, weekday: 3, workout_id: w.id }]);
+
+    const ec = (await repo.duplicateExercise(db, ex.id))!;
+    expect(await repo.getExercise(db, ec.id)).toMatchObject({ name: 'Squat (copy)', working_weight: 225, notes: 'deep', draft: 1 });
+
+    const wc = (await repo.duplicateWorkout(db, w.id))!;
+    expect((await repo.getWorkoutDetail(db, wc.id))!.items).toHaveLength(1);
+    expect(await repo.listWorkouts(db)).toHaveLength(1);
+  });
+});

@@ -28,7 +28,7 @@ function emptyPack(kind: PackKind, includesWeights: boolean): Pack {
 }
 
 function toPackExercise(e: Exercise, includeWeights: boolean): PackExercise {
-  const { created_at: _c, updated_at: _u, ...rest } = e;
+  const { created_at: _c, updated_at: _u, draft: _d, ...rest } = e;
   return { ...rest, working_weight: includeWeights ? e.working_weight : null };
 }
 
@@ -109,12 +109,12 @@ export async function exportRoutine(db: Db, id: string, includeWeights: boolean)
 export async function exportBackup(db: Db): Promise<Pack> {
   const pack = emptyPack('backup', true);
   pack.exercises = (await listExercises(db)).map((e) => toPackExercise(e, true));
-  const workouts = await db.getAllAsync<{ id: string }>('SELECT id FROM workouts');
+  const workouts = await db.getAllAsync<{ id: string }>('SELECT id FROM workouts WHERE draft = 0');
   for (const w of workouts) {
     const pw = await loadPackWorkout(db, w.id);
     if (pw) pack.workouts.push(pw);
   }
-  const routines = await db.getAllAsync<{ id: string }>('SELECT id FROM routines');
+  const routines = await db.getAllAsync<{ id: string }>('SELECT id FROM routines WHERE draft = 0');
   for (const r of routines) {
     const pr = await getRoutine(db, r.id);
     if (pr)
@@ -229,7 +229,7 @@ async function insertPackWorkout(db: Db, pw: PackWorkout, exMap: Map<string, str
 }
 
 async function insertPackRoutine(db: Db, pr: PackRoutine, wMap: Map<string, string>, freshIds: boolean) {
-  const r = await createRoutine(db, pr.name, freshIds ? newId() : pr.id);
+  const r = await createRoutine(db, pr.name, { id: freshIds ? newId() : pr.id });
   await updateRoutine(db, r.id, { notes: pr.notes, cycle_weeks: pr.cycle_weeks, start_date: pr.start_date ?? r.start_date });
   for (const d of pr.days) {
     const wid = d.workout_id ? wMap.get(d.workout_id) ?? null : null;

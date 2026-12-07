@@ -30,6 +30,8 @@ export interface Exercise {
   video_urls: string[];
   created_at: string;
   updated_at: string;
+  /** 1 while a newly created item hasn't been saved yet. */
+  draft?: number;
 }
 
 export interface Workout {
@@ -38,6 +40,7 @@ export interface Workout {
   notes: string;
   created_at: string;
   updated_at: string;
+  draft?: number;
 }
 
 export interface WorkoutGroup {
@@ -68,6 +71,7 @@ export interface Routine {
   start_date: string;
   created_at: string;
   updated_at: string;
+  draft?: number;
 }
 
 export interface RoutineDay {

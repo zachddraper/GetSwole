@@ -76,6 +76,8 @@ Bottom tabs: **Today · Plan · History · Settings**.
    - **Routine editor**: name, active toggle, rotation length (1–4 weeks), and for each weekday a picker of workout or Rest.
    - **Workout editor**: name, notes, the item list (drag/link/swap/configure/remove), add exercise. Share button.
    - **Exercise editor** (popup/modal): all template fields; below it, PRs and recent history. Share button.
+   - New routines, workouts and exercises are **drafts** until the user taps **Save**; leaving any other way
+     discards them. Duplicate, Share and Delete only appear on saved items. Duplicates open as drafts named "… (copy)".
 4. **History** — Completed sessions newest first (date, workout, sets, duration). Tap for detail.
 5. **Settings** — Units (lb/kg), default weight increment, backup export/import, import exercises/workouts
    from a file (.getswole.json or CSV), about/open-source link.

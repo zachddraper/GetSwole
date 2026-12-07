@@ -108,6 +108,12 @@ export const MIGRATIONS: string[] = [
   CREATE INDEX session_sets_session ON session_sets(session_id);
   CREATE INDEX session_sets_exercise ON session_sets(exercise_id);
   `,
+  // v2: unsaved ("draft") items. A new routine/workout/exercise is a draft until the user taps Save.
+  `
+  ALTER TABLE routines ADD COLUMN draft INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE workouts ADD COLUMN draft INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE exercises ADD COLUMN draft INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

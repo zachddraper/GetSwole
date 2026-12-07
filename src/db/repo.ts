@@ -117,11 +117,23 @@ export async function insertExercise(db: Db, e: Exercise): Promise<Exercise> {
   return e;
 }
 
-export async function createExercise(db: Db, patch: Partial<Exercise> = {}): Promise<Exercise> {
+export async function createExercise(db: Db, patch: Partial<Exercise> = {}, opts: { draft?: boolean } = {}): Promise<Exercise> {
   const s = await getSettings(db);
   const e = { ...exerciseDefaults(patch.name, s.defaultIncrement), ...patch };
   if (!patch.id) e.id = newId();
-  return insertExercise(db, e);
+  await insertExercise(db, e);
+  if (opts.draft) {
+    await db.runAsync('UPDATE exercises SET draft = 1 WHERE id = ?', e.id);
+    e.draft = 1;
+  }
+  return e;
+}
+
+export async function duplicateExercise(db: Db, id: string): Promise<Exercise | null> {
+  const e = await getExercise(db, id);
+  if (!e) return null;
+  const { id: _id, created_at: _c, updated_at: _u, draft: _d, ...rest } = e;
+  return createExercise(db, { ...rest, name: `${e.name} (copy)` }, { draft: true });
 }
 
 export async function updateExercise(db: Db, id: string, patch: Partial<Exercise>): Promise<void> {
@@ -146,7 +158,7 @@ export async function getExercise(db: Db, id: string): Promise<Exercise | null> 
 }
 
 export async function listExercises(db: Db): Promise<Exercise[]> {
-  const rows = await db.getAllAsync<ExerciseRow>('SELECT * FROM exercises ORDER BY name COLLATE NOCASE');
+  const rows = await db.getAllAsync<ExerciseRow>('SELECT * FROM exercises WHERE draft = 0 ORDER BY name COLLATE NOCASE');
   return rows.map(rowToExercise);
 }
 
@@ -167,7 +179,7 @@ export async function deleteExercise(db: Db, id: string): Promise<void> {
 export async function listWorkouts(db: Db): Promise<(Workout & { item_count: number })[]> {
   return db.getAllAsync(
     `SELECT w.*, (SELECT COUNT(*) FROM workout_items i WHERE i.workout_id = w.id) AS item_count
-     FROM workouts w ORDER BY w.name COLLATE NOCASE`,
+     FROM workouts w WHERE w.draft = 0 ORDER BY w.name COLLATE NOCASE`,
   );
 }
 
@@ -175,12 +187,12 @@ export async function getWorkout(db: Db, id: string): Promise<Workout | null> {
   return db.getFirstAsync<Workout>('SELECT * FROM workouts WHERE id = ?', id);
 }
 
-export async function createWorkout(db: Db, name = 'New workout', id = newId()): Promise<Workout> {
+export async function createWorkout(db: Db, name = 'New workout', opts: { id?: string; draft?: boolean } = {}): Promise<Workout> {
   const t = now();
-  const w: Workout = { id, name, notes: '', created_at: t, updated_at: t };
+  const w: Workout = { id: opts.id ?? newId(), name, notes: '', created_at: t, updated_at: t, draft: opts.draft ? 1 : 0 };
   await db.runAsync(
-    'INSERT INTO workouts (id, name, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
-    w.id, w.name, w.notes, w.created_at, w.updated_at,
+    'INSERT INTO workouts (id, name, notes, created_at, updated_at, draft) VALUES (?, ?, ?, ?, ?, ?)',
+    w.id, w.name, w.notes, w.created_at, w.updated_at, w.draft!,
   );
   return w;
 }
@@ -203,7 +215,7 @@ export async function duplicateWorkout(db: Db, id: string): Promise<Workout | nu
   if (!w) return null;
   let copy: Workout | null = null;
   await db.withTransactionAsync(async () => {
-    copy = await createWorkout(db, `${w.name} (copy)`);
+    copy = await createWorkout(db, `${w.name} (copy)`, { draft: true });
     await updateWorkout(db, copy.id, { notes: w.notes });
     const groups = await db.getAllAsync<WorkoutGroup>('SELECT * FROM workout_groups WHERE workout_id = ?', id);
     const gmap = new Map<string, string>();
@@ -378,7 +390,7 @@ async function touchWorkout(db: Db, id: string) {
 // ---------------------------------------------------------------- routines
 
 export async function listRoutines(db: Db): Promise<Routine[]> {
-  return db.getAllAsync<Routine>('SELECT * FROM routines ORDER BY name COLLATE NOCASE');
+  return db.getAllAsync<Routine>('SELECT * FROM routines WHERE draft = 0 ORDER BY name COLLATE NOCASE');
 }
 
 export async function getRoutine(db: Db, id: string): Promise<{ routine: Routine; days: RoutineDay[] } | null> {
@@ -388,16 +400,62 @@ export async function getRoutine(db: Db, id: string): Promise<{ routine: Routine
   return { routine, days };
 }
 
-export async function createRoutine(db: Db, name = 'New routine', id = newId()): Promise<Routine> {
+export async function createRoutine(db: Db, name = 'New routine', opts: { id?: string; draft?: boolean } = {}): Promise<Routine> {
   const t = now();
-  const r: Routine = { id, name, notes: '', cycle_weeks: 1, start_date: toLocalDate(), created_at: t, updated_at: t };
+  const r: Routine = {
+    id: opts.id ?? newId(),
+    name,
+    notes: '',
+    cycle_weeks: 1,
+    start_date: toLocalDate(),
+    created_at: t,
+    updated_at: t,
+    draft: opts.draft ? 1 : 0,
+  };
   await db.runAsync(
-    'INSERT INTO routines (id, name, notes, cycle_weeks, start_date, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    r.id, r.name, r.notes, r.cycle_weeks, r.start_date, r.created_at, r.updated_at,
+    'INSERT INTO routines (id, name, notes, cycle_weeks, start_date, created_at, updated_at, draft) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    r.id, r.name, r.notes, r.cycle_weeks, r.start_date, r.created_at, r.updated_at, r.draft!,
   );
-  const s = await getSettings(db);
-  if (!s.activeRoutineId) await setSetting(db, 'active_routine_id', r.id);
+  if (!opts.draft) await activateIfNone(db, r.id);
   return r;
+}
+
+async function activateIfNone(db: Db, routineId: string) {
+  const s = await getSettings(db);
+  if (!s.activeRoutineId) await setSetting(db, 'active_routine_id', routineId);
+}
+
+export async function duplicateRoutine(db: Db, id: string): Promise<Routine | null> {
+  const src = await getRoutine(db, id);
+  if (!src) return null;
+  const r = await createRoutine(db, `${src.routine.name} (copy)`, { draft: true });
+  await updateRoutine(db, r.id, { notes: src.routine.notes, cycle_weeks: src.routine.cycle_weeks, start_date: src.routine.start_date });
+  for (const d of src.days) await setRoutineDay(db, r.id, d.week_index, d.weekday, d.workout_id);
+  return r;
+}
+
+// ---------------------------------------------------------------- drafts
+
+export type DraftKind = 'routine' | 'workout' | 'exercise';
+const DRAFT_TABLE: Record<DraftKind, string> = { routine: 'routines', workout: 'workouts', exercise: 'exercises' };
+
+/** Commit a newly created item so it shows up in lists. */
+export async function saveDraft(db: Db, kind: DraftKind, id: string) {
+  await db.runAsync(`UPDATE ${DRAFT_TABLE[kind]} SET draft = 0 WHERE id = ?`, id);
+  if (kind === 'routine') await activateIfNone(db, id);
+}
+
+/** Throw away a new item the user never saved. No-op for saved items. */
+export async function discardDraft(db: Db, kind: DraftKind, id: string) {
+  const n = await db.getFirstAsync<{ c: number }>(`SELECT COUNT(*) AS c FROM ${DRAFT_TABLE[kind]} WHERE id = ? AND draft = 1`, id);
+  if (!n?.c) return;
+  await db.runAsync(`DELETE FROM ${DRAFT_TABLE[kind]} WHERE id = ?`, id);
+  if (kind === 'routine' && (await getSettings(db)).activeRoutineId === id) await setSetting(db, 'active_routine_id', null);
+}
+
+/** Remove drafts left behind (e.g. the app was closed mid-edit). Run at startup. */
+export async function discardDrafts(db: Db) {
+  for (const t of Object.values(DRAFT_TABLE)) await db.runAsync(`DELETE FROM ${t} WHERE draft = 1`);
 }
 
 export async function updateRoutine(
