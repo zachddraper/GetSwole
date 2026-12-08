@@ -81,7 +81,9 @@ export default function SessionScreen() {
           await mutate((db) => finishSession(db, id, notes ?? undefined));
           await mutate((db) => takeSnapshot(db, `Finished ${session.workout_name}`)).catch(() => {});
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-          router.replace(`/history/${id}`);
+          // Leave the session for the History tab (it lists this workout at the top).
+          if (router.canDismiss()) router.dismissAll();
+          router.navigate('/history');
         },
       },
     ]);

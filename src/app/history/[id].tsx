@@ -2,7 +2,7 @@ import { showAlert } from '../../components/Dialog';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ScrollView, Text, View } from 'react-native';
 import { colors, space } from '../../components/theme';
-import { Button, Card, Field, Input, styles } from '../../components/ui';
+import { Button, Card, Field, IconButton, Input, styles } from '../../components/ui';
 import { deleteSession, getSession, getSessionSets, getSettings, updateSessionNotes } from '../../db/repo';
 import { formatDate, formatDuration } from '../../lib/dates';
 import { describeSet } from '../../lib/format';
@@ -43,7 +43,13 @@ export default function HistoryDetail() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Stack.Screen options={{ title: session.workout_name }} />
+      <Stack.Screen
+        options={{
+          title: session.workout_name,
+          // If this page was opened directly (e.g. the app reopened here), there's nothing to go back to.
+          headerLeft: router.canGoBack() ? undefined : () => <IconButton name="chevron-back" color={colors.accent} label="History" onPress={() => router.replace('/history')} />,
+        }}
+      />
       <Text style={{ color: colors.muted, marginBottom: space.md }}>
         {formatDate(session.date)} · {formatDuration(session.started_at, session.finished_at)}
       </Text>
