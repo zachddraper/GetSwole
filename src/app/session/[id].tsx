@@ -35,8 +35,8 @@ export default function SessionScreen() {
   const [editing, setEditing] = useState(false);
   // Explicit open/closed choices (by item id / group id). Without one, an exercise or superset opens
   // automatically when everything above it is checked off, and exercises added mid-workout open too.
-  const [itemOpen, setItemOpen] = useState<Record<string, boolean>>({});
-  const [groupOpen, setGroupOpen] = useState<Record<string, boolean>>({});
+  // A choice only holds while the thing's done/not-done state is unchanged, so finishing it (in any order) collapses it.
+  const [openChoice, setOpenChoice] = useState<Record<string, { open: boolean; done: boolean }>>({});
   const [initialItems, setInitialItems] = useState<Set<string> | null>(null);
   const [drafts, setDrafts] = useState<Record<DraftKey, Partial<SetValues>>>({});
   const [rest, setRest] = useState<{ seconds: number; key: number } | null>(null);
@@ -176,6 +176,11 @@ export default function SessionScreen() {
     return (doneCounts.get(ri.item.id) ?? 0) >= ri.sets;
   }
 
+  const isOpen = (key: string, done: boolean, auto: boolean) => {
+    const c = openChoice[key];
+    return c && c.done === done ? c.open : auto;
+  };
+  const choose = (key: string, done: boolean, open: boolean) => setOpenChoice((o) => ({ ...o, [key]: { open, done } }));
   const isNew = (ri: ResolvedItem) => !!initialItems && !initialItems.has(ri.item.id);
 
   // Split items into blocks: a group (superset/circuit) or a single exercise.
@@ -198,7 +203,8 @@ export default function SessionScreen() {
           const aboveDone = blocks.slice(0, bi).every((x) => x.items.every(itemDone));
           if (!b.gid) {
             const ri = b.items[0];
-            const open = itemOpen[ri.item.id] ?? ((aboveDone && !itemDone(ri)) || isNew(ri));
+            const done = itemDone(ri);
+            const open = isOpen(ri.item.id, done, !done && (aboveDone || isNew(ri)));
             return (
               <ExerciseCard
                 key={ri.item.id}
@@ -210,7 +216,7 @@ export default function SessionScreen() {
                 onDraft={setDraft}
                 onWeight={changeWeight}
                 expanded={open}
-                onExpand={() => setItemOpen((o) => ({ ...o, [ri.item.id]: !open }))}
+                onExpand={() => choose(ri.item.id, done, !open)}
                 onCheckAll={() => toggleExercise([ri])}
               />
             );
@@ -219,12 +225,12 @@ export default function SessionScreen() {
           const done = b.items.every(itemDone);
           const doneItems = b.items.filter(itemDone).length;
           // Auto-open the superset you're up to: everything above is checked off and this one isn't yet.
-          const auto = (!done && aboveDone) || b.items.some(isNew);
-          const open = groupOpen[gid] ?? auto;
+          const auto = !done && (aboveDone || b.items.some(isNew));
+          const open = isOpen(gid, done, auto);
           return (
             <View key={gid} style={{ borderLeftWidth: 4, borderLeftColor: done ? colors.success : colors.group, paddingLeft: space.sm, marginBottom: space.md }}>
               <Pressable
-                onPress={() => setGroupOpen((g) => ({ ...g, [gid]: !open }))}
+                onPress={() => choose(gid, done, !open)}
                 accessibilityRole="button"
                 accessibilityState={{ expanded: open }}
                 testID={`group-${bi}`}
@@ -258,8 +264,8 @@ export default function SessionScreen() {
                   onToggle={toggleSet}
                   onDraft={setDraft}
                   onWeight={changeWeight}
-                  expanded={itemOpen[ri.item.id] ?? isNew(ri)}
-                  onExpand={() => setItemOpen((o) => ({ ...o, [ri.item.id]: !(o[ri.item.id] ?? isNew(ri)) }))}
+                  expanded={isOpen(ri.item.id, itemDone(ri), !itemDone(ri) && isNew(ri))}
+                  onExpand={() => choose(ri.item.id, itemDone(ri), !isOpen(ri.item.id, itemDone(ri), !itemDone(ri) && isNew(ri)))}
                   onCheckAll={() => toggleExercise([ri])}
                 />
               ))}
