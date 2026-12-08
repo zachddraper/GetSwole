@@ -107,17 +107,27 @@ export default function SessionScreen() {
       await mutate((db) => unlogSet(db, id, ri.item.id, setIndex));
       return;
     }
-    const d = { ...drafts[key], ...override };
-    const t = ri.exercise.tracking;
-    const v: SetValues = {
-      weight: ri.exercise.uses_weight ? (d.weight ?? ri.exercise.working_weight ?? null) : null,
-      reps: t === 'weight_reps' || t === 'reps' || t === 'to_failure' ? (d.reps ?? (t === 'to_failure' ? null : ri.reps)) : null,
-      seconds: t === 'time' ? (d.seconds ?? ri.seconds) : null,
-      distance: t === 'distance' ? (d.distance ?? ri.distance) : null,
-    };
+    const v = setValues(ri, { ...drafts[key], ...override });
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     await mutate((db) => logSet(db, id, ri, setIndex, v));
     if (ri.rest_seconds) setRest({ seconds: ri.rest_seconds, key: Date.now() });
+  };
+
+  // The check on an exercise header: complete every remaining target set, or clear them all if it's already done.
+  const toggleExercise = async (ri: ResolvedItem) => {
+    const mine = [...logged.values()].filter((s) => s.item_id === ri.item.id);
+    const allDone = mine.length >= ri.sets;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    await mutate(async (db) => {
+      if (allDone) {
+        for (const s of mine) await unlogSet(db, id, ri.item.id, s.set_index);
+        return;
+      }
+      for (let i = 0; i < ri.sets; i++) {
+        const key: DraftKey = `${ri.item.id}:${i}`;
+        if (!logged.has(key)) await logSet(db, id, ri, i, setValues(ri, drafts[key] ?? {}));
+      }
+    });
   };
 
   const setDraft = (key: DraftKey, patch: Partial<SetValues>) => setDrafts((d) => ({ ...d, [key]: { ...d[key], ...patch } }));
@@ -193,6 +203,7 @@ export default function SessionScreen() {
                   onWeight={changeWeight}
                   expanded={expanded.has(ri.item.id)}
                   onExpand={() => toggleExpanded(ri.item.id)}
+                  onCheckAll={() => toggleExercise(ri)}
                 />
               ))}
             </View>
@@ -208,6 +219,7 @@ export default function SessionScreen() {
               onWeight={changeWeight}
               expanded={expanded.has(b.items[0].item.id)}
               onExpand={() => toggleExpanded(b.items[0].item.id)}
+              onCheckAll={() => toggleExercise(b.items[0])}
             />
           ),
         )}
@@ -248,9 +260,11 @@ function ExerciseCard({
   onWeight,
   expanded,
   onExpand,
+  onCheckAll,
 }: {
   expanded: boolean;
   onExpand: () => void;
+  onCheckAll: () => void;
   ri: ResolvedItem;
   units: string;
   logged: Map<DraftKey, SessionSet>;
@@ -289,12 +303,9 @@ function ExerciseCard({
             {ex.uses_weight && ex.working_weight != null ? ` · ${formatWeight(ex.working_weight, units)}` : ''}
           </Text>
         </View>
-        <Ionicons
-          name={allDone ? 'checkmark-circle' : 'checkmark-circle-outline'}
-          size={30}
-          color={allDone ? colors.success : colors.border}
-          accessibilityLabel={allDone ? 'Exercise complete' : 'Exercise not complete'}
-        />
+        <Pressable onPress={onCheckAll} hitSlop={10} accessibilityRole="button" accessibilityLabel={allDone ? 'Uncheck exercise' : 'Check off exercise'}>
+          <Ionicons name={allDone ? 'checkmark-circle' : 'checkmark-circle-outline'} size={32} color={allDone ? colors.success : colors.border} />
+        </Pressable>
       </Pressable>
       {expanded && (
         <View style={{ marginTop: space.sm }}>
@@ -399,6 +410,16 @@ function StepButton({ icon, onPress }: { icon: 'add' | 'remove'; onPress: () => 
       {({ pressed }) => <Ionicons name={icon} size={22} color={pressed ? '#fff' : colors.accent} />}
     </Pressable>
   );
+}
+
+function setValues(ri: ResolvedItem, d: Partial<SetValues>): SetValues {
+  const t = ri.exercise.tracking;
+  return {
+    weight: ri.exercise.uses_weight ? (d.weight ?? ri.exercise.working_weight ?? null) : null,
+    reps: t === 'weight_reps' || t === 'reps' || t === 'to_failure' ? (d.reps ?? (t === 'to_failure' ? null : ri.reps)) : null,
+    seconds: t === 'time' ? (d.seconds ?? ri.seconds) : null,
+    distance: t === 'distance' ? (d.distance ?? ri.distance) : null,
+  };
 }
 
 function round(n: number) {

@@ -69,7 +69,7 @@ Bottom tabs: **Today · Plan · History · Settings**.
    create a new workout and start it immediately. The session screen always has **Add exercise** at the bottom.
 2. **Session** (full screen) — Exercises listed in order with group brackets. Each exercise is a collapsible card
    (collapsed by default) whose header shows name, sets done (e.g. 2/3), target, and a check that turns solid green
-   once every set is done. Expanded, it shows
+   once every set is done; tapping that check completes all remaining sets (or clears them if done). Expanded, it shows
    its working weight with −/+ and rows of sets; tap the checkmark to complete a set (reps prefilled from
    target, editable). Timed sets get a start/stop countdown timer with a haptic at zero. If the exercise has a
    rest time, a rest countdown banner appears after each checked set (+15s / Skip). An **Edit** toggle
