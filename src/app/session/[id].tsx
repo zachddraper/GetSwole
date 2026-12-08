@@ -33,17 +33,11 @@ export default function SessionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const mutate = useMutate();
   const [editing, setEditing] = useState(false);
-  // Exercises start collapsed; tap a header to open it.
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
-  // Explicit open/closed choices for supersets; otherwise they open automatically when you reach them.
+  // Explicit open/closed choices (by item id / group id). Without one, an exercise or superset opens
+  // automatically when everything above it is checked off, and exercises added mid-workout open too.
+  const [itemOpen, setItemOpen] = useState<Record<string, boolean>>({});
   const [groupOpen, setGroupOpen] = useState<Record<string, boolean>>({});
-  const toggleExpanded = (itemId: string) =>
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (next.has(itemId)) next.delete(itemId);
-      else next.add(itemId);
-      return next;
-    });
+  const [initialItems, setInitialItems] = useState<Set<string> | null>(null);
   const [drafts, setDrafts] = useState<Record<DraftKey, Partial<SetValues>>>({});
   const [rest, setRest] = useState<{ seconds: number; key: number } | null>(null);
   const [notes, setNotes] = useState<string | null>(null);
@@ -64,6 +58,7 @@ export default function SessionScreen() {
     return () => clearInterval(t);
   }, []);
   if (data?.session && notes == null) setNotes(data.session.notes);
+  if (data?.session && initialItems == null) setInitialItems(new Set((data.detail?.items ?? []).map((ri) => ri.item.id)));
 
   if (!data?.session) return <View style={styles.screen} />;
   const { session, detail, sets, settings } = data;
@@ -181,6 +176,8 @@ export default function SessionScreen() {
     return (doneCounts.get(ri.item.id) ?? 0) >= ri.sets;
   }
 
+  const isNew = (ri: ResolvedItem) => !!initialItems && !initialItems.has(ri.item.id);
+
   // Split items into blocks: a group (superset/circuit) or a single exercise.
   const blocks: { gid: string | null; kind: GroupKind | null; items: ResolvedItem[] }[] = [];
   for (const ri of detail?.items ?? []) {
@@ -198,8 +195,10 @@ export default function SessionScreen() {
         </Text>
         {!detail && <Text style={{ color: colors.muted }}>This workout was deleted. You can still finish to save the sets you logged.</Text>}
         {blocks.map((b, bi) => {
+          const aboveDone = blocks.slice(0, bi).every((x) => x.items.every(itemDone));
           if (!b.gid) {
             const ri = b.items[0];
+            const open = itemOpen[ri.item.id] ?? ((aboveDone && !itemDone(ri)) || isNew(ri));
             return (
               <ExerciseCard
                 key={ri.item.id}
@@ -210,8 +209,8 @@ export default function SessionScreen() {
                 onToggle={toggleSet}
                 onDraft={setDraft}
                 onWeight={changeWeight}
-                expanded={expanded.has(ri.item.id)}
-                onExpand={() => toggleExpanded(ri.item.id)}
+                expanded={open}
+                onExpand={() => setItemOpen((o) => ({ ...o, [ri.item.id]: !open }))}
                 onCheckAll={() => toggleExercise([ri])}
               />
             );
@@ -220,7 +219,7 @@ export default function SessionScreen() {
           const done = b.items.every(itemDone);
           const doneItems = b.items.filter(itemDone).length;
           // Auto-open the superset you're up to: everything above is checked off and this one isn't yet.
-          const auto = !done && blocks.slice(0, bi).every((x) => x.items.every(itemDone));
+          const auto = (!done && aboveDone) || b.items.some(isNew);
           const open = groupOpen[gid] ?? auto;
           return (
             <View key={gid} style={{ borderLeftWidth: 4, borderLeftColor: done ? colors.success : colors.group, paddingLeft: space.sm, marginBottom: space.md }}>
@@ -259,8 +258,8 @@ export default function SessionScreen() {
                   onToggle={toggleSet}
                   onDraft={setDraft}
                   onWeight={changeWeight}
-                  expanded={expanded.has(ri.item.id)}
-                  onExpand={() => toggleExpanded(ri.item.id)}
+                  expanded={itemOpen[ri.item.id] ?? isNew(ri)}
+                  onExpand={() => setItemOpen((o) => ({ ...o, [ri.item.id]: !(o[ri.item.id] ?? isNew(ri)) }))}
                   onCheckAll={() => toggleExercise([ri])}
                 />
               ))}
