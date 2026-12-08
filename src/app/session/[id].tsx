@@ -35,6 +35,8 @@ export default function SessionScreen() {
   const [editing, setEditing] = useState(false);
   // Exercises start collapsed; tap a header to open it.
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  // Explicit open/closed choices for supersets; otherwise they open automatically when you reach them.
+  const [groupOpen, setGroupOpen] = useState<Record<string, boolean>>({});
   const toggleExpanded = (itemId: string) =>
     setExpanded((prev) => {
       const next = new Set(prev);
@@ -114,18 +116,22 @@ export default function SessionScreen() {
   };
 
   // The check on an exercise header: complete every remaining target set, or clear them all if it's already done.
-  const toggleExercise = async (ri: ResolvedItem) => {
-    const mine = [...logged.values()].filter((s) => s.item_id === ri.item.id);
-    const allDone = mine.length >= ri.sets;
+  // Works on a single exercise or a whole superset/circuit.
+  const toggleExercise = async (items: ResolvedItem[]) => {
+    const ids = new Set(items.map((ri) => ri.item.id));
+    const mine = [...logged.values()].filter((s) => s.item_id != null && ids.has(s.item_id));
+    const allDone = items.every(itemDone);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     await mutate(async (db) => {
       if (allDone) {
-        for (const s of mine) await unlogSet(db, id, ri.item.id, s.set_index);
+        for (const s of mine) await unlogSet(db, id, s.item_id!, s.set_index);
         return;
       }
-      for (let i = 0; i < ri.sets; i++) {
-        const key: DraftKey = `${ri.item.id}:${i}`;
-        if (!logged.has(key)) await logSet(db, id, ri, i, setValues(ri, drafts[key] ?? {}));
+      for (const ri of items) {
+        for (let i = 0; i < ri.sets; i++) {
+          const key: DraftKey = `${ri.item.id}:${i}`;
+          if (!logged.has(key)) await logSet(db, id, ri, i, setValues(ri, drafts[key] ?? {}));
+        }
       }
     });
   };
@@ -169,6 +175,12 @@ export default function SessionScreen() {
     );
   }
 
+  const doneCounts = new Map<string, number>();
+  for (const s of logged.values()) if (s.item_id) doneCounts.set(s.item_id, (doneCounts.get(s.item_id) ?? 0) + 1);
+  function itemDone(ri: ResolvedItem) {
+    return (doneCounts.get(ri.item.id) ?? 0) >= ri.sets;
+  }
+
   // Split items into blocks: a group (superset/circuit) or a single exercise.
   const blocks: { gid: string | null; kind: GroupKind | null; items: ResolvedItem[] }[] = [];
   for (const ri of detail?.items ?? []) {
@@ -185,13 +197,59 @@ export default function SessionScreen() {
           {elapsed} min · {sets.length} set{sets.length === 1 ? '' : 's'} done
         </Text>
         {!detail && <Text style={{ color: colors.muted }}>This workout was deleted. You can still finish to save the sets you logged.</Text>}
-        {blocks.map((b) =>
-          b.gid ? (
-            <View key={b.gid} style={{ borderLeftWidth: 4, borderLeftColor: colors.group, paddingLeft: space.sm, marginBottom: space.md }}>
-              <Text style={{ color: colors.group, fontWeight: '800', fontSize: 12, marginBottom: 6, letterSpacing: 0.5 }}>
-                {(b.kind ?? 'superset').toUpperCase()} · alternate between these
-              </Text>
-              {b.items.map((ri) => (
+        {blocks.map((b, bi) => {
+          if (!b.gid) {
+            const ri = b.items[0];
+            return (
+              <ExerciseCard
+                key={ri.item.id}
+                ri={ri}
+                units={settings.units}
+                logged={logged}
+                drafts={drafts}
+                onToggle={toggleSet}
+                onDraft={setDraft}
+                onWeight={changeWeight}
+                expanded={expanded.has(ri.item.id)}
+                onExpand={() => toggleExpanded(ri.item.id)}
+                onCheckAll={() => toggleExercise([ri])}
+              />
+            );
+          }
+          const gid = b.gid;
+          const done = b.items.every(itemDone);
+          const doneItems = b.items.filter(itemDone).length;
+          // Auto-open the superset you're up to: everything above is checked off and this one isn't yet.
+          const auto = !done && blocks.slice(0, bi).every((x) => x.items.every(itemDone));
+          const open = groupOpen[gid] ?? auto;
+          return (
+            <View key={gid} style={{ borderLeftWidth: 4, borderLeftColor: done ? colors.success : colors.group, paddingLeft: space.sm, marginBottom: space.md }}>
+              <Pressable
+                onPress={() => setGroupOpen((g) => ({ ...g, [gid]: !open }))}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: open }}
+                testID={`group-${bi}`}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: open ? 6 : 0, paddingVertical: 4 }}
+              >
+                <Ionicons name={open ? 'chevron-down' : 'chevron-forward'} size={18} color={colors.group} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colors.group, fontWeight: '800', fontSize: 12, letterSpacing: 0.5 }}>
+                    {(b.kind ?? 'superset').toUpperCase()} · {doneItems}/{b.items.length} DONE
+                  </Text>
+                  <Text style={{ color: colors.text, fontWeight: '700', fontSize: 15 }} numberOfLines={open ? undefined : 1}>
+                    {b.items.map((ri) => ri.exercise.name).join(' + ')}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => toggleExercise(b.items)}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel={done ? 'Uncheck superset' : 'Check off superset'}
+                >
+                  <Ionicons name={done ? 'checkmark-circle' : 'checkmark-circle-outline'} size={32} color={done ? colors.success : colors.border} />
+                </Pressable>
+              </Pressable>
+              {open && b.items.map((ri) => (
                 <ExerciseCard
                   key={ri.item.id}
                   ri={ri}
@@ -203,26 +261,12 @@ export default function SessionScreen() {
                   onWeight={changeWeight}
                   expanded={expanded.has(ri.item.id)}
                   onExpand={() => toggleExpanded(ri.item.id)}
-                  onCheckAll={() => toggleExercise(ri)}
+                  onCheckAll={() => toggleExercise([ri])}
                 />
               ))}
             </View>
-          ) : (
-            <ExerciseCard
-              key={b.items[0].item.id}
-              ri={b.items[0]}
-              units={settings.units}
-              logged={logged}
-              drafts={drafts}
-              onToggle={toggleSet}
-              onDraft={setDraft}
-              onWeight={changeWeight}
-              expanded={expanded.has(b.items[0].item.id)}
-              onExpand={() => toggleExpanded(b.items[0].item.id)}
-              onCheckAll={() => toggleExercise(b.items[0])}
-            />
-          ),
-        )}
+          );
+        })}
         {detail && !detail.items.length && <Text style={{ color: colors.muted, marginBottom: space.md }}>No exercises in this workout yet.</Text>}
         {detail && (
           <Button
