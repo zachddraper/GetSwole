@@ -66,7 +66,9 @@ Bottom tabs: **Today · Plan · History · Settings**.
 1. **Today** — Shows today's date and what the active routine says: a rest day card, or the
    workout with its exercise list and a **Start** button (or **Resume** if a session is in progress).
    Users can also start any other workout from here ("Do a different workout").
-2. **Session** (full screen) — Exercises listed in order with group brackets. Each exercise shows
+2. **Session** (full screen) — Exercises listed in order with group brackets. Each exercise is a collapsible card
+   (collapsed by default) whose header shows name, sets done (e.g. 2/3), target, and a check that turns solid green
+   once every set is done. Expanded, it shows
    its working weight with −/+ and rows of sets; tap the checkmark to complete a set (reps prefilled from
    target, editable). Timed sets get a start/stop countdown timer with a haptic at zero. If the exercise has a
    rest time, a rest countdown banner appears after each checked set (+15s / Skip). An **Edit** toggle
