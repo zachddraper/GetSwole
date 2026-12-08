@@ -65,7 +65,8 @@ Bottom tabs: **Today · Plan · History · Settings**.
 
 1. **Today** — Shows today's date and what the active routine says: a rest day card, or the
    workout with its exercise list and a **Start** button (or **Resume** if a session is in progress).
-   Users can also start any other workout from here ("Do a different workout").
+   Users can also start any other workout from here ("Do a different workout"), or type a name and tap `+` to
+   create a new workout and start it immediately. The session screen always has **Add exercise** at the bottom.
 2. **Session** (full screen) — Exercises listed in order with group brackets. Each exercise is a collapsible card
    (collapsed by default) whose header shows name, sets done (e.g. 2/3), target, and a check that turns solid green
    once every set is done. Expanded, it shows

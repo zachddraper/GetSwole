@@ -182,6 +182,28 @@ export function Segmented<T extends string>({
   );
 }
 
+/** Compact square "+" button that sits beside a search/name input. */
+export function AddButton({ onPress, label }: { onPress: () => void; label: string }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      style={({ pressed }) => ({
+        width: 44,
+        minHeight: 44,
+        borderRadius: radius.sm,
+        backgroundColor: colors.accent,
+        alignItems: 'center',
+        justifyContent: 'center',
+        opacity: pressed ? 0.7 : 1,
+      })}
+    >
+      <Ionicons name="add" size={26} color="#fff" />
+    </Pressable>
+  );
+}
+
 export function Chip({ label, active, onPress }: { label: string; active?: boolean; onPress?: () => void }) {
   return (
     <Pressable onPress={onPress} style={[styles.chip, active && styles.chipActive]}>

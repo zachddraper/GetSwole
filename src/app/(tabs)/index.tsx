@@ -3,8 +3,8 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { colors, space } from '../../components/theme';
-import { Button, Card, Empty, ListRow, SectionTitle, styles } from '../../components/ui';
-import { getToday, getWorkoutDetail, listWorkouts, startSession } from '../../db/repo';
+import { AddButton, Button, Card, Empty, Input, ListRow, SectionTitle, styles } from '../../components/ui';
+import { createWorkout, getToday, getWorkoutDetail, listWorkouts, startSession } from '../../db/repo';
 import { formatDate, WEEKDAYS } from '../../lib/dates';
 import { describeTarget } from '../../lib/format';
 import { useData, useMutate } from '../../lib/useData';
@@ -12,6 +12,7 @@ import { useData, useMutate } from '../../lib/useData';
 export default function TodayScreen() {
   const mutate = useMutate();
   const [showOthers, setShowOthers] = useState(false);
+  const [newName, setNewName] = useState('');
   const { data } = useData(async (db) => {
     const today = await getToday(db);
     const detail = today.workout ? await getWorkoutDetail(db, today.workout.id) : null;
@@ -24,6 +25,18 @@ export default function TodayScreen() {
 
   const start = async (workoutId: string) => {
     const s = await mutate((db) => startSession(db, workoutId));
+    router.push(`/session/${s.id}`);
+  };
+
+  // Create a (saved) workout on the spot and start it; exercises get added from the session screen.
+  const startNew = async () => {
+    const name = newName.trim() || `Workout ${formatDate(today.date)}`;
+    const s = await mutate(async (db) => {
+      const w = await createWorkout(db, name);
+      return startSession(db, w.id);
+    });
+    setNewName('');
+    setShowOthers(false);
     router.push(`/session/${s.id}`);
   };
 
@@ -88,11 +101,24 @@ export default function TodayScreen() {
         </Card>
       )}
 
-      {workouts.length > 0 && !today.openSession && (
+      {!today.openSession && (
         <>
           <SectionTitle right={<Button title={showOthers ? 'Hide' : 'Show'} kind="ghost" onPress={() => setShowOthers(!showOthers)} />}>
             Do a different workout
           </SectionTitle>
+          {showOthers && (
+            <View style={{ flexDirection: 'row', gap: space.sm, marginBottom: space.sm }}>
+              <Input
+                placeholder="New workout name"
+                value={newName}
+                onChangeText={setNewName}
+                onSubmitEditing={startNew}
+                returnKeyType="go"
+                style={{ flex: 1, minWidth: 0 }}
+              />
+              <AddButton onPress={startNew} label="Create and start workout" />
+            </View>
+          )}
           {showOthers && (
             <View style={{ borderRadius: 12, overflow: 'hidden' }}>
               {workouts.map((w) => (

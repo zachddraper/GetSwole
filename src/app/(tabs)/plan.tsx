@@ -2,8 +2,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Pressable, ScrollView, SectionList, Text, View } from 'react-native';
-import { colors, radius, space } from '../../components/theme';
-import { Chip, Empty, Input, ListRow, Segmented, styles } from '../../components/ui';
+import { colors, space } from '../../components/theme';
+import { AddButton, Chip, Empty, Input, ListRow, Segmented, styles } from '../../components/ui';
 import {
   allWorkoutTags,
   createExercise,
@@ -84,21 +84,7 @@ export default function PlanScreen() {
         />
         <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'stretch' }}>
           <Input placeholder={`Search ${tab}`} value={q} onChangeText={setQ} style={{ flex: 1, minWidth: 0 }} clearButtonMode="while-editing" />
-          <Pressable
-            onPress={create}
-            accessibilityLabel={`New ${noun}`}
-            accessibilityRole="button"
-            style={({ pressed }) => ({
-              width: 44,
-              borderRadius: radius.sm,
-              backgroundColor: colors.accent,
-              alignItems: 'center',
-              justifyContent: 'center',
-              opacity: pressed ? 0.7 : 1,
-            })}
-          >
-            <Ionicons name="add" size={26} color="#fff" />
-          </Pressable>
+          <AddButton onPress={create} label={`New ${noun}`} />
         </View>
         {tab === 'workouts' && tags.length > 0 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ alignItems: 'center' }}>
