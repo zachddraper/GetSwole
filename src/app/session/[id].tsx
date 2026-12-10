@@ -385,18 +385,23 @@ function ExerciseCard({
           <View key={i} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 6, gap: space.sm, opacity: done ? 0.65 : 1 }}>
             <Text style={{ width: 48, color: colors.muted, fontWeight: '600' }}>Set {i + 1}</Text>
             <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-              {(t === 'weight_reps' || t === 'reps' || t === 'to_failure') && (
-                <>
-                  <NumberInput
-                    value={done ? done.reps : (d.reps ?? (t === 'to_failure' ? null : ri.reps))}
-                    onChange={(reps) => (done ? onToggle(ri, i, { reps, weight: done.weight }) : onDraft(key, { reps }))}
-                    placeholder={t === 'to_failure' ? 'max' : 'reps'}
-                    style={{ width: 64 }}
-                  />
-                  <Text style={{ color: colors.muted }}>reps</Text>
-                  {ex.uses_weight && <Text style={{ color: colors.muted }}>× {formatWeight(done ? done.weight : ex.working_weight, units)}</Text>}
-                </>
-              )}
+              {(t === 'weight_reps' || t === 'reps' || t === 'to_failure') &&
+                (() => {
+                  const reps = done ? done.reps : (d.reps ?? (t === 'to_failure' ? null : ri.reps));
+                  const setReps = (v: number | null) => (done ? onToggle(ri, i, { reps: v, weight: done.weight }) : onDraft(key, { reps: v }));
+                  return (
+                    <>
+                      <StepButton small icon="remove" label="Fewer reps" onPress={() => setReps(Math.max(0, (reps ?? 0) - 1))} />
+                      <NumberInput value={reps} onChange={setReps} placeholder={t === 'to_failure' ? 'max' : 'reps'} style={{ width: 48, textAlign: 'center', paddingHorizontal: 4 }} />
+                      <StepButton small icon="add" label="More reps" onPress={() => setReps((reps ?? 0) + 1)} />
+                      {ex.uses_weight && (
+                        <Text style={{ color: colors.muted, flexShrink: 1 }} numberOfLines={1}>
+                          × {formatWeight(done ? done.weight : ex.working_weight, units)}
+                        </Text>
+                      )}
+                    </>
+                  );
+                })()}
               {t === 'time' &&
                 (done ? (
                   <Text style={{ fontWeight: '700' }}>{formatSeconds(done.seconds ?? 0)}</Text>
@@ -444,21 +449,23 @@ function ExerciseCard({
   );
 }
 
-function StepButton({ icon, onPress }: { icon: 'add' | 'remove'; onPress: () => void }) {
+function StepButton({ icon, onPress, small, label }: { icon: 'add' | 'remove'; onPress: () => void; small?: boolean; label?: string }) {
+  const size = small ? 32 : 40;
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={6}
+      hitSlop={small ? 2 : 6}
+      accessibilityLabel={label}
       style={({ pressed }) => ({
-        width: 40,
-        height: 40,
+        width: size,
+        height: size,
         borderRadius: radius.sm,
         backgroundColor: pressed ? colors.accent : colors.accentSoft,
         alignItems: 'center',
         justifyContent: 'center',
       })}
     >
-      {({ pressed }) => <Ionicons name={icon} size={22} color={pressed ? '#fff' : colors.accent} />}
+      {({ pressed }) => <Ionicons name={icon} size={small ? 18 : 22} color={pressed ? '#fff' : colors.accent} />}
     </Pressable>
   );
 }
