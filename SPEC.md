@@ -86,7 +86,8 @@ Bottom tabs: **Today · Plan · History · Settings**.
      Workouts can carry free-form **tags** (e.g. "Push", "Travel"); a row of tag chips above the list filters
      by tag. While searching or filtering, all sections are expanded.
    - **Routine editor**: name, active toggle, rotation length (1–4 weeks), and for each weekday a picker of workout or Rest.
-   - **Workout editor**: name, tags (with suggestions from existing tags), notes, the item list (drag/link/swap/configure/remove), add exercise. Share button.
+   - **Workout editor**: name, tags (all known tags as tap-to-toggle chips; the field above filters them and a
+     "Create" chip turns the typed text into a new tag), notes, the item list (drag/link/swap/configure/remove), add exercise. Share button.
    - **Exercise editor** (popup/modal): all template fields; below it, PRs and recent history. Share button.
    - New routines, workouts and exercises are **drafts** until the user taps **Save**; leaving any other way
      discards them. Duplicate, Share and Delete only appear on saved items. Duplicates open as drafts named "… (copy)".
