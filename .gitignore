@@ -44,3 +44,19 @@ yarn-error.*
 
 # web build
 public/sqljs/
+
+# env files and secrets (this repo is public)
+.env
+.env.*
+!.env.example
+
+# Claude Code: personal settings and worktrees (shared .claude/settings.json stays tracked)
+.claude/settings.local.json
+.claude/worktrees/
+
+# editors, OS, logs, test output
+.vscode/
+.idea/
+Thumbs.db
+*.log
+coverage/
