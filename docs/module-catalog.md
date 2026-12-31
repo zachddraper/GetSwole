@@ -3,8 +3,8 @@
 The source of truth for what exists in GetSwole's code. Read it before planning or building
 anything, and update it in the same change as any module change (new module, new switch, new
 user, moved files or removal). Module rules come from the `modular-design` skill in
-agent-toolkit; shared module patterns live in its knowledge base
-(`plugins/agent-toolkit/kb/topics/patterns/`). Screens are in `src/app/` (Expo Router), listed
+agent-toolkit; design elements shared by all apps (such as the list) are in its `design-library`
+skill, and other shared patterns are in `modular-design`. Screens are in `src/app/` (Expo Router), listed
 at the end.
 
 `*.web.ts(x)` files are the web (PWA) version of the file with the same name; the bundler picks
@@ -46,7 +46,7 @@ one, so they count as one module.
 | UI basics | Card, SectionTitle, ListRow, Button, IconButton, Field, Input, NumberInput, Segmented, AddButton, Chip, Empty | ListRow: subtitle, left, right, onPress; Button: kind (primary, secondary, danger, ghost), icon, disabled; NumberInput: decimal | most screens, TagEditor, ItemConfigModal | `src/components/ui.tsx` | - |
 | Dialog | The app's alert and confirm (`showAlert`, `DialogHost`) | buttons | most screens, WorkoutItemsEditor, files | `src/components/Dialog.tsx` | - |
 | Picker modal | Pick one option from a list | subtitle per option, selected | WorkoutItemsEditor, routine screen | `src/components/PickerModal.tsx` | - |
-| Workout items editor | The workout's exercise list: drag to reorder, link/unlink supersets and circuits, swap, configure, remove; writes straight to the template | header, footer | workout and session screens | `src/components/WorkoutItemsEditor.tsx` | `20261213-list-module` (reorder) |
+| Workout items editor | The workout's exercise list: drag to reorder, link/unlink supersets and circuits, swap, configure, remove; writes straight to the template | header, footer | workout and session screens | `src/components/WorkoutItemsEditor.tsx` | design-library: `list` (reorder) |
 | Item config modal | Edit one item's sets, reps, time, distance, rest and notes | - | WorkoutItemsEditor | `src/components/ItemConfigModal.tsx` | - |
 | Tag editor | Add and remove a workout's tags | - | workout screen | `src/components/TagEditor.tsx` | - |
 | Timers | Set countdown timer and the rest banner (+15s, Skip) | - | session screen | `src/components/Timers.tsx` | - |
