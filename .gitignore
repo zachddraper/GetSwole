@@ -6,6 +6,8 @@ node_modules/
 # Expo
 .expo/
 dist/
+build/
+out/
 web-build/
 expo-env.d.ts
 
@@ -13,6 +15,7 @@ expo-env.d.ts
 .kotlin/
 *.orig.*
 *.jks
+*.keystore
 *.p8
 *.p12
 *.key
@@ -39,6 +42,13 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# local data, backups and exports
+*.sqlite
+*.sqlite-*
+*.dump
+*.sql.gz
+/backups/
 *.getswole.json
 *.csv
 
@@ -60,3 +70,5 @@ public/sqljs/
 Thumbs.db
 *.log
 coverage/
+test-results/
+playwright-report/

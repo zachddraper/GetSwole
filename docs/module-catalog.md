@@ -14,10 +14,10 @@ one, so they count as one module.
 
 | Module | What it does | Switches and options | Used by | Files | Pattern |
 |---|---|---|---|---|---|
-| Database | The `Db` interface every query goes through, on the phone (expo-sqlite) and on the web (sql.js) | platform: native or web | repo, transfer, schema, backup, useData | `src/db/db.ts`, `src/db/webDb.ts` | - |
+| Database | The `Db` interface every query goes through, on the phone (expo-sqlite) and on the web (sql.js) | platform: native or web | Database provider, repo, transfer, schema, backup, useData | `src/db/db.ts`, `src/db/webDb.ts` | - |
 | Database provider | Opens the database, runs migrations, takes the on-open snapshot, gives `useDb` to screens | native / web (`.web.tsx`) | app layout, useData | `src/db/DbProvider.tsx`, `src/db/DbProvider.web.tsx` | - |
 | Schema and migrations | Tables and the numbered migrations (`MIGRATIONS`, `SCHEMA_VERSION`) | - | Database provider | `src/db/schema.ts` | - |
-| Repository | Every read and write: settings, exercises, working weight, workouts and items, groups, routines and days, drafts, today, sessions and sets, history, PR history | - | every screen, WorkoutItemsEditor, useDraftGuard, transfer, backup | `src/db/repo.ts` | - |
+| Repository | Every read and write: settings, exercises, working weight, workouts and items, groups, routines and days, drafts, today, sessions and sets, history, PR history | - | every screen, WorkoutItemsEditor, useDraftGuard, Database provider, transfer, backup | `src/db/repo.ts` | - |
 | Transfer | Export an exercise, workout or routine as a pack; full backup and restore; import a shared pack; automatic snapshots (`SNAPSHOTS_KEPT`) | include weights or not | exercise, workout, routine, session and settings screens; Database provider; backup | `src/db/transfer.ts` | - |
 
 ## Logic (`src/lib`)
